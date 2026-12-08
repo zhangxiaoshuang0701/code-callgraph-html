@@ -175,24 +175,41 @@ function build(){
     markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"}, defs);
   el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"#8c99a8"}, marker);
 
+  /* spread edge anchors along node edges, otherwise all edges of a fan-out node
+     leave from the same point and collapse into one thick bundle */
+  const outCnt = {}, inCnt = {}, outSeen = {}, inSeen = {};
+  DATA.edges.forEach(e => {
+    outCnt[e.s] = (outCnt[e.s] || 0) + 1;
+    inCnt[e.t] = (inCnt[e.t] || 0) + 1;
+  });
+  DATA.edges.forEach(e => {
+    e._o = outSeen[e.s] = (outSeen[e.s] || 0) + 1;
+    e._i = inSeen[e.t] = (inSeen[e.t] || 0) + 1;
+  });
+
   DATA.edges.forEach((e, i) => {
     const a = DATA.pos[e.s], b = DATA.pos[e.t];
     if (!a || !b) return;
+    const on = outCnt[e.s], inn = inCnt[e.t];
     let d, lx, ly;
     const t = 0.74, mt = 1 - t;
     if (DATA.dir === "h") {
-      const x1 = a[0] + a[2], y1 = a[1] + a[3]/2;
-      const x2 = b[0], y2 = b[1] + b[3]/2;
-      const dx = Math.max(34, (x2 - x1) * 0.55);
-      d = `M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`;
+      const y1 = a[1] + a[3] * e._o / (on + 1);
+      const y2 = b[1] + b[3] * e._i / (inn + 1);
+      const x1 = a[0] + a[2], x2 = b[0];
+      const dx = Math.max(36, (x2 - x1) * 0.38);
+      const cy1 = y1 + (y2 - y1) * 0.28, cy2 = y2 - (y2 - y1) * 0.28;
+      d = `M ${x1} ${y1} C ${x1+dx} ${cy1}, ${x2-dx} ${cy2}, ${x2} ${y2}`;
       lx = mt*mt*mt*x1 + 3*mt*mt*t*(x1+dx) + 3*mt*t*t*(x2-dx) + t*t*t*x2;
-      ly = mt*mt*mt*y1 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y2;
+      ly = mt*mt*mt*y1 + 3*mt*mt*t*cy1 + 3*mt*t*t*cy2 + t*t*t*y2;
     } else {
-      const x1 = a[0] + a[2]/2, y1 = a[1] + a[3];
-      const x2 = b[0] + b[2]/2, y2 = b[1];
-      const dy = Math.max(26, (y2 - y1) * 0.55);
-      d = `M ${x1} ${y1} C ${x1} ${y1+dy}, ${x2} ${y2-dy}, ${x2} ${y2}`;
-      lx = mt*mt*mt*x1 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x2;
+      const x1 = a[0] + a[2] * e._o / (on + 1);
+      const x2 = b[0] + b[2] * e._i / (inn + 1);
+      const y1 = a[1] + a[3], y2 = b[1];
+      const dy = Math.max(24, (y2 - y1) * 0.38);
+      const cx1 = x1 + (x2 - x1) * 0.28, cx2 = x2 - (x2 - x1) * 0.28;
+      d = `M ${x1} ${y1} C ${cx1} ${y1+dy}, ${cx2} ${y2-dy}, ${x2} ${y2}`;
+      lx = mt*mt*mt*x1 + 3*mt*mt*t*cx1 + 3*mt*t*t*cx2 + t*t*t*x2;
       ly = mt*mt*mt*y1 + 3*mt*mt*t*(y1+dy) + 3*mt*t*t*(y2-dy) + t*t*t*y2;
     }
     const p = el("path", {d,

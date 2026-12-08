@@ -29,7 +29,7 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 
 **第 1 步 建关系**：逐函数记录调用谁、在何条件下调用，记调用点行号。
 
-**第 2 步 写 spec**：按 `examples/full/spec.json` 的字段填 `functions[]`（含起止行号）与 `edges[]`。
+**第 2 步 写 spec**：按 `scripts/spec.example.json` 的字段填 `functions[]`（含起止行号）与 `edges[]`。
 
 **第 3 步 渲染**：`python scripts/render_html.py spec.json out.html`。
 
@@ -71,6 +71,8 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
   - 横向布局：从源节点**右边缘中点**到目标节点**左边缘中点**，控制点沿水平方向外推；
   - 纵向布局：从源节点**底边中点**到目标节点**顶边中点**，控制点沿垂直方向外推。
 - **阅读方向统一**：入口在左上，调用从**左往右、从上往下**展开；层=列（横向）或层=行（纵向），层内按顺序排列。
+- **多出边的锚点必须分散**：一个节点有多条出边时，不要都从边缘中点发出（会挤成一束看不清）；按出边序号在边缘上均匀分布，入边同理。这是「一个 main 调 13 个函数」这类星形图不糊成一团的关键。
+- **曲线初段要朝目标倾斜**：控制点沿连线方向偏移约 28%，不要先水平/垂直再急拐，否则多条边在节点附近长时间平行重叠。
 - 边标签放在曲线 **t≈0.74**（靠近目标端）并加白底，否则多条边的标签会叠成一列。
 - 节点宽度要按**短函数名与一句话作用中较长者**计算，否则副标题会溢出节点。
 - **图例按实际用到的 `kind` 动态生成**，只显示出现过的类别；名称用中性词（`entry`=入口、`train`=主流程、`eval`=收尾、`util`=工具/数据、`cb`=回调），**不要写死为某个业务场景**（比如把 `train` 写成“训练”）。
@@ -147,7 +149,7 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 python scripts/render_html.py spec.json out.html
 ```
 
-- `spec.json` 字段见 `examples/full/spec.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选 `layout`、`dir` 与 `viewbox`。
+- `spec.json` 字段见 `scripts/spec.example.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选 `layout`、`dir` 与 `viewbox`。
 - **`scope`**：覆盖范围声明（如「仅 main 第一层调用链，15 / 约 800 函数」），显示在顶部统计后。**只分析部分代码时必须填**，否则读者会误以为这是全量文档。
 - **`module`**：模块名（如 `cmdline` / `eal` / `drivers`）。模块数 > 1 时前端出现模块筛选按钮；L 档必须给大文件的函数打上。
 - **多文件**：`functions[].file` 指定该函数所在文件（相对 spec 目录），不填则继承 `source_file`；跨文件项目用它。
