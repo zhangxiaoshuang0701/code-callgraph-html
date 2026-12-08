@@ -1,0 +1,704 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Render a self-contained interactive HTML call-graph document from a JSON spec.
+
+Usage:  python render_html.py <spec.json> <out.html>
+
+Layout: if spec["layout"] is omitted, levels are auto-computed from the call edges
+(longest-path layering, callbacks/self-loops excluded), so deep graphs work without
+hand-written coordinates. The page ships with a draggable graph/panel splitter,
+a resizable panel, and wheel-zoom / drag-pan for large graphs.
+
+Spec schema:
+{
+  "title": "...", "source_file": "path/to/source.py",
+  "stats": {"functions": 11, "edges": 15, "call_sites": 19, "unreachable": 0},
+  "functions": [
+    {"id":"main","name":"main","sig":"main()","start":285,"end":305,"kind":"entry",
+     "short":"one-line role","role":"paragraph","io":"in/out/side-effects",
+     "where":"position in the flow",
+     "steps":[{"t":"title","l":"L285","d":"detail"}],
+     "pseudocode":"...", "params":[["k","v","note"]],
+     "tradeoffs":"...", "gotchas":["..."],
+     "up":["..."], "down":["..."], "external":"...", "exc":"..."}
+  ],
+  "edges": [{"s":"main","t":"train","l":"L305","dashed":false}],
+  "layout": {"main":[x,y,w,h]},          // optional
+  "viewbox": [x,y,w,h]                    // optional
+}
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+
+def auto_layout(fns, edges, per_row=6):
+    """Longest-path layering, with in-layer wrapping so wide graphs stay readable."""
+    names = [f["id"] for f in fns]
+    ins = {n: [] for n in names}
+    for e in edges:
+        if e["s"] == e["t"]:
+            continue  # self-loop does not affect depth
+        if e["t"] in ins:
+            ins[e["t"]].append(e["s"])
+    level = {n: 0 for n in names}
+    for _ in range(len(names) + 2):
+        changed = False
+        for n in names:
+            for p in ins[n]:
+                if level.get(p, 0) + 1 > level[n]:
+                    level[n] = level[p] + 1
+                    changed = True
+        if not changed:
+            break
+    layers = {}
+    for n in names:
+        layers.setdefault(level[n], []).append(n)
+
+    gap, vgap, top = 44, 76, 20
+    shorts_all = {f["id"]: f.get("short", "") for f in fns}
+    widths = {n: max(96, min(240, max(len(n) * 7 + 34, len(shorts_all.get(n, "")) * 7 + 26)))
+              for n in names}
+
+    max_nodes = max(len(v) for v in layers.values())
+    if max_nodes > per_row:
+        # wide layer -> switch to a left-to-right layout (level = column)
+        shorts = {f["id"]: f.get("short", "") for f in fns}
+        wmap = {n: max(96, min(240, max(len(n) * 7 + 34, len(shorts.get(n, "")) * 7 + 26)))
+                for n in names}
+        colw = max(wmap.values()) + 46
+        rowgap = 70
+        pos = {}
+        for lv, nodes in sorted(layers.items()):
+            for i, n in enumerate(nodes):
+                pos[n] = [20 + lv * colw, 20 + i * rowgap, wmap[n], 50]
+        return pos, "h"
+
+    rows = {}
+    for lv, nodes in layers.items():
+        rows[lv] = [nodes[i:i + per_row] for i in range(0, len(nodes), per_row)]
+
+    maxw = 0
+    for lv in rows:
+        for row in rows[lv]:
+            w = sum(widths[n] for n in row) + gap * (len(row) - 1)
+            maxw = max(maxw, w)
+
+    pos = {}
+    y = top
+    for lv in sorted(rows):
+        for row in rows[lv]:
+            total = sum(widths[n] for n in row) + gap * (len(row) - 1)
+            x = 20 + (maxw - total) / 2
+            for n in row:
+                pos[n] = [x, y, widths[n], 50]
+                x += widths[n] + gap
+            y += vgap
+    return pos, "v"
+
+
+def compute_box(pos, pad=26):
+    minx = min(p[0] for p in pos.values())
+    miny = min(p[1] for p in pos.values())
+    maxx = max(p[0] + p[2] for p in pos.values())
+    maxy = max(p[1] + p[3] for p in pos.values())
+    return [minx - pad, miny - pad, maxx - minx + pad * 2, maxy - miny + pad * 2]
+
+
+HTML = r"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --border:#d9e1ea; --ink:#1f2937; --muted:#6b7280;
+  --brand:#1f3a5f; --accent:#2f6f9f; --panel-w:460px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
+  font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{flex:0 0 48px;height:48px;display:flex;align-items:center;gap:16px;
+  padding:0 18px;background:var(--brand);color:#fff;overflow:hidden}
+header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+header .stats{font-size:12px;opacity:.85;display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
+header .stats .scope{color:#ffd28a;border-left:1px solid rgba(255,255,255,.35);padding-left:14px}
+header .spacer{flex:1 1 auto;min-width:12px}
+header input{flex:0 0 auto;background:#2b4a70;border:1px solid #4a6a90;color:#fff;
+  padding:5px 10px;border-radius:6px;font-size:13px;width:190px;outline:none}
+header input::placeholder{color:#a9bed6}
+main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
+#graphwrap{flex:1 1 auto;min-width:220px;position:relative;margin:10px 0 10px 10px;
+  background:#fbfcfe;border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  display:flex;flex-direction:column;padding:10px 12px 4px;
+  transition:border-color .15s,box-shadow .15s}
+#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,159,.14)}
+#graph{flex:1 1 auto;min-height:0;width:100%;display:block;touch-action:none;cursor:default}
+#splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
+#splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
+  background:#dbe3ec;border-radius:1px;transition:background .15s,width .15s}
+#splitter:hover::after,#splitter.dragging::after{background:var(--accent);width:3px;left:2.5px}
+#panel{flex:0 0 0;width:0;overflow:hidden;background:var(--card)}
+#panel.open{flex:0 0 var(--panel-w);width:var(--panel-w);overflow-y:auto;
+  border-left:1px solid var(--border);margin:10px 10px 10px 0;border-radius:10px 10px 10px 10px}
+.panel-inner{padding:16px 18px 40px}
+.panel-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
+.panel-head h2{font-size:17px;margin:0;color:var(--brand);word-break:break-all}
+.panel-head .close{margin-left:auto;border:1px solid var(--border);background:#fff;
+  border-radius:6px;cursor:pointer;padding:3px 9px;color:var(--muted);flex:0 0 auto}
+.loc{font-size:12px;color:var(--muted);margin-bottom:12px}
+section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:#fff}
+section.block > summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:13px;
+  color:var(--brand);list-style:none;display:flex;align-items:center;gap:8px}
+section.block > summary::-webkit-details-marker{display:none}
+section.block > summary::before{content:"\25B8";color:var(--accent);transition:transform .15s}
+section.block[open] > summary::before{transform:rotate(90deg)}
+section.block .body{padding:0 12px 12px;font-size:13px}
+.role{color:#374151}
+.step{margin:8px 0;padding-left:10px;border-left:3px solid #cfe0ee}
+.step .t{font-weight:600}
+.step .l{font-size:11px;color:#94a3b8;font-family:Consolas,monospace}
+.step .d{color:#4b5563;margin-top:2px}
+.stepcode{margin:5px 0 2px}
+.stepcode > summary{cursor:pointer;font-size:11px;color:var(--accent);padding:1px 0;list-style:none}
+.stepcode > summary::-webkit-details-marker{display:none}
+.stepcode > summary::before{content:"\25B8 ";font-size:10px}
+.stepcode[open] > summary::before{content:"\25BE "}
+.stepcode pre{max-height:340px;overflow:auto;margin:4px 0 0;padding:8px}
+pre{background:#0f172a;color:#d6e4f0;border-radius:8px;padding:11px;overflow:auto;
+  font:12px/1.55 Consolas,"Cascadia Code",monospace;margin:6px 0 0}
+pre.pseudo{background:#f3f7fb;color:#1f3a5f;border:1px solid #d9e6f2}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border:1px solid #d9e1ea;padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#eef4fa;color:#334155;font-weight:600}
+.links a{color:var(--accent);text-decoration:none;border-bottom:1px dashed #9dbfd8;
+  cursor:pointer;margin-right:8px}
+.links a:hover{color:#1f3a5f}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;
+  color:var(--muted);background:#fafcfe}
+ul.tight{margin:4px 0;padding-left:18px}
+ul.tight li{margin:3px 0}
+svg .node,svg .node rect{cursor:pointer}
+svg .node rect{transition:stroke-width .12s}
+svg .node:hover rect{stroke-width:2.4}
+svg .node.selected rect{stroke:#1f3a5f;stroke-width:2.6}
+svg .node.dim{opacity:.25}
+svg .edge{stroke:#8c99a8;fill:none;stroke-width:1.4;opacity:.62}
+svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
+svg .edge.dim{opacity:.12}
+svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
+svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
+svg .nlabel{font:12px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
+svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
+.legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
+  padding:5px 2px 3px;border-radius:8px;background:transparent;
+  border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
+.legend-items{display:inline-flex;gap:12px;flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;
+  border:1.5px solid #7c8794;vertical-align:-1px}
+.modulebar{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 4px;font-size:11.5px}
+.modulebar:empty{display:none}
+.mbtn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:1px 9px;
+  cursor:pointer;color:#475569;font-size:11.5px}
+.mbtn:hover{border-color:var(--accent);color:var(--brand)}
+.mbtn.off{opacity:.42;text-decoration:line-through}
+.mbtn[data-mod="__all"]{background:#eef4fa;border-color:#c9d6e3}
+.zoomctl{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:5}
+.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:#fff;
+  border-radius:6px;cursor:pointer;color:#334155;font-size:14px;line-height:1}
+.zoomctl button:hover{background:#eef4fa}
+.zoomctl button.wide{width:auto;padding:0 9px;font-size:12px}
+.code .cl{display:flex;gap:10px;white-space:pre;font:12px/1.55 Consolas,"Cascadia Code",monospace}
+.code .ln{color:#5b7089;user-select:none;text-align:right;min-width:26px}
+.code .ct{color:#d6e4f0}
+.code .cl.cm .ct{color:#7b93a8;font-style:italic}
+@media (max-width:760px){
+  header .stats{display:none}
+  header input{width:140px}
+  .legend{display:none}
+  #panel.open{flex-basis:100%;width:100%;margin:10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <input id="search" placeholder="搜索函数…" autocomplete="off">
+</header>
+<main>
+  <div id="graphwrap">
+    <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="zoomctl">
+      <button data-z="out" title="缩小">−</button>
+      <button data-z="in" title="放大">+</button>
+      <button data-z="fit" class="wide" title="适应窗口">适应</button>
+    </div>
+    <div class="legend">
+      <span id="legendItems" class="legend-items"></span>
+      <span>滚轮缩放 · 空白处拖动平移 · 点节点看实现</span>
+    </div>
+    <div class="modulebar" id="modulebar"></div>
+  </div>
+  <div id="splitter" title="拖动调整宽度"></div>
+  <div id="panel"><div class="panel-inner" id="panelInner"></div></div>
+</main>
+<script>
+const DATA = __DATA__;
+const VB0 = DATA.viewbox;
+const FUNCS = Object.fromEntries(DATA.functions.map(f => [f.id, f]));
+const STYLE = {
+  entry:{fill:"#dae8fc",stroke:"#6c8ebf"}, train:{fill:"#d5e8d4",stroke:"#82b366"},
+  eval:{fill:"#fff2cc",stroke:"#d6b656"},  util:{fill:"#f5f5f5",stroke:"#9aa5b1"},
+  cb:{fill:"#f8cecc",stroke:"#b85450"}
+};
+const svg = document.getElementById("graph");
+const NS = "http://www.w3.org/2000/svg";
+const byId = {};
+let selected = null;
+let hiddenMods = new Set();
+let applyModuleFilter = null;
+let vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]};
+
+function applyVB(){
+  svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+}
+function el(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function build(){
+  const defs = el("defs", {}, svg);
+  const marker = el("marker", {id:"arrow", viewBox:"0 0 10 10", refX:"9", refY:"5",
+    markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"}, defs);
+  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"#8c99a8"}, marker);
+
+  DATA.edges.forEach((e, i) => {
+    const a = DATA.pos[e.s], b = DATA.pos[e.t];
+    if (!a || !b) return;
+    let d, lx, ly;
+    const t = 0.74, mt = 1 - t;
+    if (DATA.dir === "h") {
+      const x1 = a[0] + a[2], y1 = a[1] + a[3]/2;
+      const x2 = b[0], y2 = b[1] + b[3]/2;
+      const dx = Math.max(34, (x2 - x1) * 0.55);
+      d = `M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`;
+      lx = mt*mt*mt*x1 + 3*mt*mt*t*(x1+dx) + 3*mt*t*t*(x2-dx) + t*t*t*x2;
+      ly = mt*mt*mt*y1 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y2;
+    } else {
+      const x1 = a[0] + a[2]/2, y1 = a[1] + a[3];
+      const x2 = b[0] + b[2]/2, y2 = b[1];
+      const dy = Math.max(26, (y2 - y1) * 0.55);
+      d = `M ${x1} ${y1} C ${x1} ${y1+dy}, ${x2} ${y2-dy}, ${x2} ${y2}`;
+      lx = mt*mt*mt*x1 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x2;
+      ly = mt*mt*mt*y1 + 3*mt*mt*t*(y1+dy) + 3*mt*t*t*(y2-dy) + t*t*t*y2;
+    }
+    const p = el("path", {d,
+      class:"edge" + (e.dashed ? " dashed" : ""), "marker-end":"url(#arrow)",
+      "data-s":e.s, "data-t":e.t}, svg);
+    p.dataset.i = i;
+    el("text", {x:lx, y:ly - 2, class:"elabel", "text-anchor":"middle"}, svg).textContent = e.l;
+  });
+
+  DATA.functions.forEach(f => {
+    const p = DATA.pos[f.id];
+    if (!p) return;
+    const [x, y, w, h] = p;
+    const st = STYLE[f.kind] || STYLE.util;
+    const g = el("g", {class:"node", "data-id":f.id}, svg);
+    el("rect", {x, y, width:w, height:h, rx:7, fill:st.fill,
+      stroke:st.stroke, "stroke-width":1.6}, g);
+    const t = el("text", {x:x+w/2, y:y+19, class:"nlabel", "text-anchor":"middle"}, g);
+    t.textContent = f.name;
+    const s = el("text", {x:x+w/2, y:y+34, class:"nsub", "text-anchor":"middle"}, g);
+    s.textContent = f.short;
+    g.addEventListener("click", () => select(f.id));
+    g.addEventListener("mouseenter", () => highlight(f.id));
+    g.addEventListener("mouseleave", () => highlight(null));
+    byId[f.id] = g;
+  });
+  applyVB();
+}
+
+function highlight(id){
+  const on = new Set();
+  if (id) { on.add(id); DATA.edges.forEach(e => { if (e.s === id) on.add(e.t); if (e.t === id) on.add(e.s); }); }
+  DATA.functions.forEach(f => {
+    const g = byId[f.id];
+    if (g) g.classList.toggle("dim", !!id && !on.has(f.id));
+  });
+  svg.querySelectorAll(".edge").forEach(p => {
+    const active = !!id && (p.dataset.s === id || p.dataset.t === id);
+    p.classList.toggle("hl", active);
+    p.classList.toggle("dim", !!id && !active);
+  });
+}
+
+function codeBlock(f){
+  const lines = (f.source || "").split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const ln = f.start + i;
+    const cls = raw.trim().startsWith("#") || raw.trim().startsWith("*") || raw.trim().startsWith("/*") ? "cm" : "";
+    out.push(`<div class="cl ${cls}"><span class="ln">${ln}</span><span class="ct">${esc(raw) || " "}</span></div>`);
+  }
+  return `<pre class="code"><code>${out.join("")}</code></pre>`;
+}
+function chipList(arr){
+  return (arr && arr.length) ? arr.map(x => `<a data-goto="${esc(x)}">${esc(x)}</a>`).join("")
+                             : "<span style='color:#94a3b8'>—</span>";
+}
+
+function parseRanges(l){
+  if (!l) return [];
+  const m = String(l).match(/L\s*([\d,\-\s]+)/);
+  if (!m) return [];
+  const out = [];
+  for (const part of m[1].split(",")) {
+    const p = part.trim();
+    if (!p) continue;
+    const r = p.split("-").map(x => parseInt(x, 10));
+    if (r.length === 1 && !isNaN(r[0])) out.push([r[0], r[0]]);
+    else if (r.length === 2 && !isNaN(r[0]) && !isNaN(r[1])) out.push([r[0], r[1]]);
+  }
+  return out;
+}
+
+function renderRange(f, ranges){
+  const lines = (f.source || "").split("\n");
+  const out = [];
+  const seen = new Set();
+  for (const [a, b] of ranges) {
+    for (let i = a; i <= b; i++) {
+      if (seen.has(i)) continue;
+      const idx = i - f.start;
+      if (idx < 0 || idx >= lines.length) continue;
+      seen.add(i);
+      const raw = lines[idx];
+      const cls = raw.trim().startsWith("#") || raw.trim().startsWith("*") || raw.trim().startsWith("/*") ? "cm" : "";
+      out.push(`<div class="cl ${cls}"><span class="ln">${i}</span><span class="ct">${esc(raw) || " "}</span></div>`);
+    }
+  }
+  if (!out.length) return null;
+  return {html: out.join(""), count: seen.size};
+}
+
+function renderPanel(f){
+  const inner = document.getElementById("panelInner");
+  const fsteps = (f.steps || []).map(s => {
+    const ranges = parseRanges(s.l);
+    let code = "";
+    if (ranges.length && f.source) {
+      const r = renderRange(f, ranges);
+      if (r) {
+        const open = r.count <= 18 ? "open" : "";
+        code = `<details class="stepcode" ${open}><summary>${esc(s.l)} · ${r.count} 行</summary>` +
+               `<pre class="code"><code>${r.html}</code></pre></details>`;
+      }
+    }
+    return `<div class="step"><div class="t">${esc(s.t)} <span class="l">[${esc(s.l||"")}]</span></div>` +
+           `<div class="d">${s.d}</div>${code}</div>`;
+  }).join("");
+  const params = (f.params||[]).length ? `<table><tr><th>参数</th><th>取值</th><th>说明</th></tr>` +
+    f.params.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("") +
+    `</table>` : "";
+  const pseudo = f.pseudocode ? `<details class="block" open><summary>核心流程伪代码</summary><div class="body"><pre class="pseudo"><code>${esc(f.pseudocode)}</code></pre></div></details>` : "";
+  const gotchas = (f.gotchas||[]).length ? `<ul class="tight">${f.gotchas.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>` : "";
+
+  inner.innerHTML = `
+    <div class="panel-head"><h2>${esc(f.sig)}</h2><button class="close" id="closeBtn">关闭 ✕</button></div>
+    <div class="loc">${esc(f.loc || "")}</div>
+    <details class="block" open><summary>职责与定位</summary><div class="body role">${f.role}</div></details>
+    ${f.where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${f.where}</div></details>` : ""}
+    <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${f.io}</div></details>
+    <details class="block" open><summary>实现步骤</summary><div class="body">${fsteps}</div></details>
+    <details class="block"><summary>源码（实际文件 L${f.start}-${f.end}）</summary><div class="body">${codeBlock(f)}</div></details>
+    ${pseudo}
+    ${params ? `<details class="block"><summary>关键参数</summary><div class="body">${params}</div></details>` : ""}
+    <details class="block"><summary>设计取舍</summary><div class="body">${f.tradeoffs || "—"}</div></details>
+    <details class="block"><summary>注意事项 / 易错点</summary><div class="body">${gotchas || "—"}</div></details>
+    <details class="block" open><summary>上游 / 下游</summary><div class="body">
+      <div style="margin-bottom:6px"><b>上游（谁调用它）</b><div class="links">${chipList(f.up)}</div></div>
+      <div><b>下游（它调用谁）</b><div class="links">${chipList(f.down)}</div></div>
+    </div></details>
+    <details class="block"><summary>外部依赖</summary><div class="body">${esc(f.external || "—")}</div></details>
+    <details class="block"><summary>异常与边界</summary><div class="body">${esc(f.exc || "—")}</div></details>
+    <div class="chips" style="margin-top:14px">
+      <span class="chip">${esc(f.kind)}</span><span class="chip">${esc(f.short)}</span>
+    </div>`;
+  inner.querySelector("#closeBtn").onclick = () => select(null);
+  inner.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", () => select(a.dataset.goto)));
+}
+
+function select(id){
+  if (selected && byId[selected]) byId[selected].classList.remove("selected");
+  selected = id;
+  const panel = document.getElementById("panel");
+  const sp = document.getElementById("splitter");
+  if (!id) {
+    panel.classList.remove("open");
+    highlight(null);
+    if (sp) sp.style.display = "none";
+    return;
+  }
+  /* if the target module is hidden, restore it so the node is visible */
+  const fn = FUNCS[id];
+  if (fn && fn.module && hiddenMods.has(fn.module)) {
+    hiddenMods.delete(fn.module);
+    if (typeof applyModuleFilter === "function") applyModuleFilter();
+  }
+  if (byId[id]) byId[id].classList.add("selected");
+  panel.classList.add("open");
+  if (sp) sp.style.display = "";
+  renderPanel(FUNCS[id]);
+  panel.scrollTop = 0;
+  ensureVisible(id);
+}
+
+/* move viewport so the node is not outside the visible area */
+function ensureVisible(id){
+  const p = DATA.pos[id];
+  if (!p) return;
+  const cx = p[0] + p[2] / 2, cy = p[1] + p[3] / 2;
+  const m = 0.12;
+  if (cx < vb.x + vb.w * m || cx > vb.x + vb.w * (1 - m) ||
+      cy < vb.y + vb.h * m || cy > vb.y + vb.h * (1 - m)) {
+    vb.x = cx - vb.w / 2;
+    vb.y = cy - vb.h / 2;
+    applyVB();
+  }
+}
+
+/* ---------- zoom / pan ---------- */
+function svgPoint(clientX, clientY){
+  const r = svg.getBoundingClientRect();
+  return {x: vb.x + (clientX - r.left) / r.width * vb.w,
+          y: vb.y + (clientY - r.top) / r.height * vb.h};
+}
+function zoomAt(factor, cx, cy){
+  const nx = cx - (cx - vb.x) * factor;
+  const ny = cy - (cy - vb.y) * factor;
+  vb = {x:nx, y:ny, w:vb.w * factor, h:vb.h * factor};
+  applyVB();
+}
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const p = svgPoint(ev.clientX, ev.clientY);
+  zoomAt(ev.deltaY > 0 ? 1.12 : 0.893, p.x, p.y);
+}, {passive:false});
+
+let pan = null;
+const graphwrap = document.getElementById("graphwrap");
+graphwrap.addEventListener("mousedown", ev => {
+  if (ev.target.closest(".node") || ev.target.closest(".zoomctl")) return;
+  pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}};
+  graphwrap.classList.add("panning");
+});
+window.addEventListener("mousemove", ev => {
+  if (!pan) return;
+  const r = svg.getBoundingClientRect();
+  vb.x = pan.vb.x - (ev.clientX - pan.x) / r.width * pan.vb.w;
+  vb.y = pan.vb.y - (ev.clientY - pan.y) / r.height * pan.vb.h;
+  applyVB();
+});
+window.addEventListener("mouseup", () => {
+  if (!pan) return;
+  pan = null;
+  graphwrap.classList.remove("panning");
+});
+
+document.querySelectorAll(".zoomctl button").forEach(b => {
+  b.addEventListener("click", () => {
+    const z = b.dataset.z;
+    if (z === "fit") { vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]}; applyVB(); return; }
+    const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
+    zoomAt(z === "in" ? 0.84 : 1.19, cx, cy);
+  });
+});
+
+/* ---------- draggable splitter ---------- */
+const splitter = document.getElementById("splitter");
+const panel = document.getElementById("panel");
+const root = document.documentElement;
+try {
+  const saved = localStorage.getItem("cgw-panelw");
+  if (saved) root.style.setProperty("--panel-w", saved + "px");
+} catch (e) {}
+
+let dragW = null;
+splitter.addEventListener("mousedown", ev => {
+  if (!panel.classList.contains("open")) return;
+  dragW = {startX: ev.clientX, w: panel.getBoundingClientRect().width};
+  splitter.classList.add("dragging");
+  ev.preventDefault();
+});
+window.addEventListener("mousemove", ev => {
+  if (!dragW) return;
+  const maxW = Math.max(280, window.innerWidth - 260);
+  const w = Math.min(maxW, Math.max(300, dragW.w + (dragW.startX - ev.clientX)));
+  root.style.setProperty("--panel-w", w + "px");
+});
+window.addEventListener("mouseup", () => {
+  if (!dragW) return;
+  dragW = null;
+  splitter.classList.remove("dragging");
+  try { localStorage.setItem("cgw-panelw", parseInt(getComputedStyle(root).getPropertyValue("--panel-w"))); } catch (e) {}
+});
+
+/* ---------- search / keys ---------- */
+document.getElementById("search").addEventListener("input", ev => {
+  const q = ev.target.value.trim().toLowerCase();
+  if (!q) { highlight(null); return; }
+  DATA.functions.forEach(f => {
+    const hit = (f.name + " " + f.short + " " + f.role).toLowerCase().includes(q);
+    if (byId[f.id]) byId[f.id].classList.toggle("dim", !hit);
+  });
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") select(null); });
+
+document.getElementById("title").textContent = DATA.title;
+const st = DATA.stats || {};
+document.getElementById("stats").innerHTML =
+  `<span>${st.functions ?? DATA.functions.length} 个函数</span>` +
+  `<span>${st.edges ?? DATA.edges.length} 条调用边</span>` +
+  `<span>${st.call_sites ?? "?"} 处调用点</span>` +
+  `<span>${st.unreachable ?? 0} 个不可达函数</span>` +
+  (DATA.scope ? `<span class="scope">${esc(DATA.scope)}</span>` : "");
+
+build();
+const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
+if (firstFn) select(firstFn.id);
+
+/* legend: only the kinds actually used, neutral names */
+const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
+const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
+const usedKinds = new Set(DATA.functions.map(f => f.kind));
+document.getElementById("legendItems").innerHTML = KIND_ORDER
+  .filter(k => usedKinds.has(k))
+  .map(k => `<span><i style="background:${STYLE[k].fill};border-color:${STYLE[k].stroke}"></i>${KIND_NAME[k]}</span>`)
+  .join("");
+
+/* module filter: hide a whole module when the graph is too big */
+const MODS = [...new Set(DATA.functions.map(f => f.module).filter(Boolean))];
+if (MODS.length > 1) {
+  const bar = document.getElementById("modulebar");
+  const counts = {};
+  DATA.functions.forEach(f => { if (f.module) counts[f.module] = (counts[f.module] || 0) + 1; });
+  const btn = (label, mod, extra) =>
+    `<button class="mbtn ${extra||""}" data-mod="${mod}" title="${mod}">${label}</button>`;
+  bar.innerHTML = btn("全部", "__all", "on") +
+    MODS.map(m => btn(`${m} · ${counts[m]}`, m)).join("");
+  applyModuleFilter = () => {
+    DATA.functions.forEach(f => {
+      const g = byId[f.id];
+      if (!g) return;
+      g.style.display = (f.module && hiddenMods.has(f.module)) ? "none" : "";
+    });
+    svg.querySelectorAll(".edge").forEach(p => {
+      const s = FUNCS[p.dataset.s], t = FUNCS[p.dataset.t];
+      const hide = !!((s && s.module && hiddenMods.has(s.module)) ||
+                      (t && t.module && hiddenMods.has(t.module)));
+      p.style.display = hide ? "none" : "";
+    });
+    bar.querySelectorAll(".mbtn").forEach(b => {
+      if (b.dataset.mod === "__all") b.classList.toggle("off", hiddenMods.size === MODS.length);
+      else b.classList.toggle("off", hiddenMods.has(b.dataset.mod));
+    });
+  };
+  bar.addEventListener("click", ev => {
+    const b = ev.target.closest(".mbtn");
+    if (!b) return;
+    if (b.dataset.mod === "__all") hiddenMods.clear();
+    else {
+      const m = b.dataset.mod;
+      hiddenMods.has(m) ? hiddenMods.delete(m) : hiddenMods.add(m);
+    }
+    applyModuleFilter();
+  });
+}
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    if len(sys.argv) < 3:
+        print("usage: render_html.py spec.json out.html")
+        return 2
+    spec_path, out_path = Path(sys.argv[1]), Path(sys.argv[2])
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+
+    sources = {}
+    for f in spec["functions"]:
+        key = f.get("file") or spec["source_file"]
+        f["file"] = key
+        if key not in sources:
+            p = Path(key)
+            if not p.is_absolute():
+                p = (spec_path.parent / p).resolve()
+            if not p.is_file():
+                print(f"source file not found: {p}")
+                return 1
+            sources[key] = p.read_text(encoding="utf-8")
+
+    ids = {f["id"] for f in spec["functions"]}
+    missing = [e for e in spec["edges"] if e["s"] not in ids or e["t"] not in ids]
+    if missing:
+        print(f"edges reference unknown functions: {missing}")
+        return 1
+    for f in spec["functions"]:
+        nlines = sources[f["file"]].count("\n") + 1
+        if not (1 <= f["start"] <= f["end"] <= nlines):
+            print(f"bad line range for {f['id']}: {f['file']} has {nlines} lines")
+            return 1
+
+    for f in spec["functions"]:
+        lines = sources[f["file"]].splitlines()
+        f["source"] = "\n".join(lines[f["start"] - 1:f["end"]])
+        f.setdefault("loc", f"{Path(f['file']).name}:{f['start']}-{f['end']}")
+        f.setdefault("kind", "util")
+        f.setdefault("short", "")
+
+    if spec.get("layout"):
+        pos, direction = spec["layout"], spec.get("dir", "v")
+    else:
+        pos, direction = auto_layout(spec["functions"], spec["edges"])
+    vb = spec.get("viewbox")
+    if not (isinstance(vb, (list, tuple)) and len(vb) == 4
+            and all(isinstance(v, (int, float)) for v in vb)):
+        vb = compute_box(pos)
+
+    data = {
+        "title": spec.get("title", ""),
+        "stats": spec.get("stats", {}),
+        "scope": spec.get("scope", ""),
+        "functions": spec["functions"],
+        "edges": spec["edges"],
+        "pos": pos,
+        "dir": direction,
+        "viewbox": vb,
+    }
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+    html = (HTML.replace("__TITLE__", spec.get("title", "call graph"))
+                .replace("__DATA__", payload))
+    out_path.write_text(html, encoding="utf-8")
+    print(f"ok functions={len(spec['functions'])} edges={len(spec['edges'])} "
+          f"layout={'manual' if spec.get('layout') else 'auto'} bytes={len(html)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
