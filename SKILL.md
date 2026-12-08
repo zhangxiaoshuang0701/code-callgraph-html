@@ -29,7 +29,7 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 
 **第 1 步 建关系**：逐函数记录调用谁、在何条件下调用，记调用点行号。
 
-**第 2 步 写 spec**：按 `scripts/spec.example.json` 的字段填 `functions[]`（含起止行号）与 `edges[]`。
+**第 2 步 写 spec**：按 `examples/full/spec.json` 的字段填 `functions[]`（含起止行号）与 `edges[]`。
 
 **第 3 步 渲染**：`python scripts/render_html.py spec.json out.html`。
 
@@ -147,7 +147,7 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 python scripts/render_html.py spec.json out.html
 ```
 
-- `spec.json` 字段见 `scripts/spec.example.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选 `layout`、`dir` 与 `viewbox`。
+- `spec.json` 字段见 `examples/full/spec.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选 `layout`、`dir` 与 `viewbox`。
 - **`scope`**：覆盖范围声明（如「仅 main 第一层调用链，15 / 约 800 函数」），显示在顶部统计后。**只分析部分代码时必须填**，否则读者会误以为这是全量文档。
 - **`module`**：模块名（如 `cmdline` / `eal` / `drivers`）。模块数 > 1 时前端出现模块筛选按钮；L 档必须给大文件的函数打上。
 - **多文件**：`functions[].file` 指定该函数所在文件（相对 spec 目录），不填则继承 `source_file`；跨文件项目用它。

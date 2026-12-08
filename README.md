@@ -175,13 +175,17 @@ node scripts/smoke_test.js out.html
 ├── SKILL.md                  # DSH skill 指令（调用边口径、密度标准、交互规范）
 ├── scripts/
 │   ├── render_html.py        # 渲染器（唯一必需文件）
-│   ├── spec.example.json     # 完整示例 spec（11 函数）
 │   ├── check_steps.py        # 步骤详细度检查
 │   └── smoke_test.js         # 生成物运行时冒烟测试
-├── examples/minimal/         # 最小可运行示例
-│   ├── demo.py
-│   ├── spec.json
-│   └── demo_callgraph.html
+├── examples/
+│   ├── minimal/              # 最小可运行示例（4 函数）
+│   │   ├── demo.py
+│   │   ├── spec.json
+│   │   └── demo_callgraph.html
+│   └── full/                 # 完整示例（11 函数，跨分支/循环/回调）
+│       ├── experiment.py
+│       ├── spec.json
+│       └── experiment_callgraph.html
 └── docs/graph-preview.png
 ```
 
