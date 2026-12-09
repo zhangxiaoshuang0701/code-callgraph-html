@@ -512,10 +512,17 @@ function ensureVisible(id){
 }
 
 /* ---------- zoom / pan ---------- */
+/* map a client point to viewBox coords, accounting for preserveAspectRatio=meet */
+function viewBoxScale(r){
+  return Math.min(r.width / vb.w, r.height / vb.h);
+}
 function svgPoint(clientX, clientY){
   const r = svg.getBoundingClientRect();
-  return {x: vb.x + (clientX - r.left) / r.width * vb.w,
-          y: vb.y + (clientY - r.top) / r.height * vb.h};
+  const sc = viewBoxScale(r);
+  const ox = (r.width - vb.w * sc) / 2;
+  const oy = (r.height - vb.h * sc) / 2;
+  return {x: vb.x + (clientX - r.left - ox) / sc,
+          y: vb.y + (clientY - r.top - oy) / sc};
 }
 function zoomAt(factor, cx, cy){
   const nx = cx - (cx - vb.x) * factor;
@@ -539,8 +546,10 @@ graphwrap.addEventListener("mousedown", ev => {
 window.addEventListener("mousemove", ev => {
   if (!pan) return;
   const r = svg.getBoundingClientRect();
-  vb.x = pan.vb.x - (ev.clientX - pan.x) / r.width * pan.vb.w;
-  vb.y = pan.vb.y - (ev.clientY - pan.y) / r.height * pan.vb.h;
+  // 1px of mouse must move the drawing 1px: divide by the real scale
+  const sc = Math.min(r.width / pan.vb.w, r.height / pan.vb.h);
+  vb.x = pan.vb.x - (ev.clientX - pan.x) / sc;
+  vb.y = pan.vb.y - (ev.clientY - pan.y) / sc;
   applyVB();
 });
 window.addEventListener("mouseup", () => {
