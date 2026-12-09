@@ -29,17 +29,18 @@ Spec schema:
 """
 import json
 import math
+from collections import defaultdict, deque
 import sys
 from pathlib import Path
 
 
 def auto_layout(fns, edges, target_ratio=1.6):
-    """Left-to-right layering: level = column, columns vertically centered on one axis.
+    """Module bands: each module gets a horizontal band (entry module first).
+    Inside a band, levels become columns, columns are centered and siblings are
+    split evenly (dynamic column count, no hard cap).
 
-    Siblings are spread evenly instead of being sliced at a fixed size:
-    n=13 -> 7+6, n=10 -> 5+5, n=20 -> 7+7+6. Multiple columns of the same level are
-    filled row-by-row so rows line up horizontally.
-    Nodes with many callees get taller so edge anchors have room to spread."""
+    Bands keep one module's callbacks together, so opening the entry module is
+    readable instead of being spread across the whole canvas."""
     names = [f["id"] for f in fns]
     ins = {n: [] for n in names}
     outdeg = {n: 0 for n in names}
@@ -60,47 +61,56 @@ def auto_layout(fns, edges, target_ratio=1.6):
                     changed = True
         if not changed:
             break
-    layers = {}
-    for n in names:
-        layers.setdefault(level[n], []).append(n)
 
     shorts = {f["id"]: f.get("short", "") for f in fns}
+    mods = {f["id"]: (f.get("module") or "") for f in fns}
     wmap = {n: max(108, min(250, max(len(n) * 7 + 34, len(shorts.get(n, "")) * 7 + 26)))
             for n in names}
     hmap = {n: 54 + min(30, max(0, outdeg.get(n, 0) - 2) * 3) for n in names}
-    colw = max(wmap.values()) + 150
-    rowh = 100  # typical node height + gap
-    gap, top = 46, 24
+    colw = max(wmap.values()) + 110
+    rowh = 100
+    gap, top = 40, 24
+    band_gap = 90
 
-    chunks = []
-    for lv, nodes in sorted(layers.items()):
-        n = len(nodes)
-        if n <= 1:
-            chunks.append(nodes)
-            continue
-        # Column count is solved from the node count, not capped by a constant.
-        # Want  canvas_w / canvas_h ~= target_ratio, with
-        #   canvas_w ~= cols * colw,  canvas_h ~= (n / cols) * rowh
-        # => cols^2 ~= target_ratio * n * rowh / colw
-        cols = max(1, round(math.sqrt(target_ratio * n * rowh / colw)))
-        # keep at least 6 nodes per column, so small layers stay a single column
-        cols = min(cols, n, max(1, -(-n // 6)))
-        grid = [[] for _ in range(cols)]
-        for i, node in enumerate(nodes):
-            grid[i % cols].append(node)      # row-major: columns line up by row
-        chunks.extend(grid)
+    entry_mod = next((f.get("module") for f in fns if f.get("kind") == "entry"), "")
+    groups = {}
+    for n in names:
+        groups.setdefault(mods[n], []).append(n)
+    order = sorted(groups, key=lambda m: (m != entry_mod, -len(groups[m])))
 
-    max_h = max(sum(hmap[n] for n in c) + gap * (len(c) - 1) for c in chunks)
     pos = {}
-    col_x = 20
-    for chunk in chunks:
-        h = sum(hmap[n] for n in chunk) + gap * (len(chunk) - 1)
-        y = top + (max_h - h) / 2
-        for n in chunk:
-            pos[n] = [col_x, y, wmap[n], hmap[n]]
-            y += hmap[n] + gap
-        col_x += colw
-    return pos, "h"
+    band_y = top
+    for mod in order:
+        nodes = groups[mod]
+        layers = {}
+        for n in nodes:
+            layers.setdefault(level[n], []).append(n)
+
+        chunks = []
+        for lv in sorted(layers):
+            ln = layers[lv]
+            if len(ln) <= 1:
+                chunks.append(ln)
+                continue
+            cols = max(1, round(math.sqrt(target_ratio * len(ln) * rowh / colw)))
+            cols = min(cols, len(ln), max(1, -(-len(ln) // 6)))
+            grid = [[] for _ in range(cols)]
+            for i, node in enumerate(ln):
+                grid[i % cols].append(node)
+            chunks.extend(grid)
+
+        band_h = max(sum(hmap[n] for n in c) + gap * (len(c) - 1) for c in chunks)
+        col_x = 20
+        for chunk in chunks:
+            ch = sum(hmap[n] for n in chunk) + gap * (len(chunk) - 1)
+            y = band_y + (band_h - ch) / 2
+            for n in chunk:
+                pos[n] = [col_x, y, wmap[n], hmap[n]]
+                y += hmap[n] + gap
+            col_x += colw
+        band_y += band_h + band_gap
+
+    return pos, "h", level
 
 
 def compute_box(pos, pad=26):
@@ -198,8 +208,8 @@ svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
 svg .edge.dim{opacity:.12}
 svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
 svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
-svg .nlabel{font:12px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
-svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
+svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
+svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
@@ -243,7 +253,8 @@ svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:non
     <div class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
-      <button data-z="fit" class="wide" title="适应窗口">适应</button>
+      <button data-z="fit" class="wide" title="只看主干（浅层）">主干</button>
+      <button data-z="all" class="wide" title="显示全部函数">全图</button>
     </div>
     <div class="legend">
       <span id="legendItems" class="legend-items"></span>
@@ -269,7 +280,8 @@ const byId = {};
 let selected = null;
 let hiddenMods = new Set();
 let applyModuleFilter = null;
-let vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]};
+const VB_MAIN = DATA.viewbox_main || VB0;
+let vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]};
 
 function applyVB(){
   svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
@@ -561,7 +573,8 @@ window.addEventListener("mouseup", () => {
 document.querySelectorAll(".zoomctl button").forEach(b => {
   b.addEventListener("click", () => {
     const z = b.dataset.z;
-    if (z === "fit") { vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]}; applyVB(); return; }
+    if (z === "fit") { vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]}; applyVB(); return; }
+    if (z === "all") { hiddenMods.clear(); if (typeof applyModuleFilter === "function") applyModuleFilter(); vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]}; applyVB(); return; }
     const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
     zoomAt(z === "in" ? 0.84 : 1.19, cx, cy);
   });
@@ -619,6 +632,11 @@ document.getElementById("stats").innerHTML =
 build();
 const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
 if (firstFn) select(firstFn.id);
+/* large projects open on the entry module only */
+if (DATA.default_module && typeof applyModuleFilter === "function") {
+  MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
+  applyModuleFilter();
+}
 
 /* legend: only the kinds actually used, neutral names */
 const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
@@ -711,14 +729,53 @@ def main():
         f.setdefault("kind", "util")
         f.setdefault("short", "")
 
+    levels = None
     if spec.get("layout"):
         pos, direction = spec["layout"], spec.get("dir", "v")
     else:
-        pos, direction = auto_layout(spec["functions"], spec["edges"])
+        pos, direction, levels = auto_layout(spec["functions"], spec["edges"])
     vb = spec.get("viewbox")
     if not (isinstance(vb, (list, tuple)) and len(vb) == 4
             and all(isinstance(v, (int, float)) for v in vb)):
         vb = compute_box(pos)
+
+    # readable opening view: the subgraph reachable from the entry (3 levels deep),
+    # not every level-0 node (DSA callbacks have no static caller and would all be roots)
+    main_vb = vb
+    if levels:
+        entries = [f["id"] for f in spec["functions"] if f.get("kind") == "entry"] \
+                  or [n for n, lv in levels.items() if lv == 0]
+        down_map = defaultdict(list)
+        for e in spec["edges"]:
+            down_map[e["s"]].append(e["t"])
+        seen, q = set(entries), deque((e, 0) for e in entries)
+        while q:
+            n, d = q.popleft()
+            if d >= 3:
+                continue
+            for t in down_map[n]:
+                if t not in seen:
+                    seen.add(t)
+                    q.append((t, d + 1))
+        ids = [n for n in seen if n in pos]
+        if len(ids) >= 4:
+            main_vb = [round(v) for v in compute_box({n: pos[n] for n in ids})]
+
+    # default module: the one containing the entry; big projects open on it alone
+    default_module = ""
+    # only large projects open on one module; small ones fit fine as a whole
+    if len(spec["functions"]) > 40 and any(f.get("module") for f in spec["functions"]):
+        entry_fn = next((f for f in spec["functions"] if f.get("kind") == "entry"),
+                        spec["functions"][0])
+        default_module = entry_fn.get("module", "")
+        members = [f["id"] for f in spec["functions"]
+                   if f.get("module") == default_module and f["id"] in pos]
+        if len(members) >= 2:
+            bs = compute_box({n: pos[n] for n in members})
+            # zoom in a bit so labels are readable on open
+            w, h = bs[2] * 0.7, bs[3] * 0.7
+            cx, cy = bs[0] + bs[2] / 2, bs[1] + bs[3] / 2
+            main_vb = [round(cx - w / 2), round(cy - h / 2), round(w), round(h)]
 
     data = {
         "title": spec.get("title", ""),
@@ -729,6 +786,8 @@ def main():
         "pos": pos,
         "dir": direction,
         "viewbox": vb,
+        "viewbox_main": main_vb,
+        "default_module": default_module,
     }
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 

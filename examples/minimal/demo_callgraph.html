@@ -85,8 +85,8 @@ svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
 svg .edge.dim{opacity:.12}
 svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
 svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
-svg .nlabel{font:12px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
-svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
+svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
+svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
@@ -130,7 +130,8 @@ svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:non
     <div class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
-      <button data-z="fit" class="wide" title="适应窗口">适应</button>
+      <button data-z="fit" class="wide" title="只看主干（浅层）">主干</button>
+      <button data-z="all" class="wide" title="显示全部函数">全图</button>
     </div>
     <div class="legend">
       <span id="legendItems" class="legend-items"></span>
@@ -142,7 +143,7 @@ svg .nsub{font:8.5px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:non
   <div id="panel"><div class="panel-inner" id="panelInner"></div></div>
 </main>
 <script>
-const DATA = {"title": "demo.py — 函数调用关系与实现说明", "stats": {"functions": 4, "edges": 3, "call_sites": 3, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 1, "end": 4, "kind": "entry", "short": "入口，串起三个步骤", "role": "程序入口：依次调用 load / clean / save，把数据处理链路串起来。", "io": "输入：无<br>输出：无返回值<br>副作用：由 save 打印", "where": "位于调用链最顶层，是唯一入口。", "steps": [{"t": "读取数据", "l": "L2", "d": "调用 load() 拿到原始数据。示例里返回常量列表 [1, 2, 3]，真实项目应换成读文件或请求接口——换成真实数据源后，这里的调用形式不变，只是 load 内部变复杂。"}, {"t": "清洗", "l": "L3", "d": "调用 clean(data) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 data 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"}, {"t": "保存", "l": "L4", "d": "调用 save(cleaned) 输出结果。示例里是 print，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"}], "pseudocode": "data = load()\ncleaned = clean(data)\nsave(cleaned)", "params": [], "tradeoffs": "入口只做编排，不承载具体逻辑，便于替换任一步骤。", "gotchas": ["任一子步骤抛错都会中断后续步骤。"], "up": [], "down": ["load", "clean", "save"], "external": "无", "exc": "透传子函数的异常。", "file": "demo.py", "source": "def main():\n    data = load()\n    cleaned = clean(data)\n    save(cleaned)", "loc": "demo.py:1-4"}, {"id": "load", "name": "load", "sig": "load()", "start": 7, "end": 8, "kind": "util", "short": "读取原始数据", "role": "返回一份固定的原始数据，示例里是 [1, 2, 3]。", "io": "输入：无<br>输出：list[int]", "where": "调用链第一步，main 直接调用。", "steps": [{"t": "返回常量", "l": "L8", "d": "直接返回常量列表 [1, 2, 3]。这样示例零依赖、可离线运行；换成真实数据源时，要在这里处理 IO 异常与格式错误，而不是让异常冒泡到 main。"}], "pseudocode": "return [1, 2, 3]", "params": [], "tradeoffs": "示例用常量，避免依赖外部文件，方便直接运行。", "gotchas": ["换真实数据源时要处理 IO 异常。"], "up": ["main"], "down": [], "external": "无", "exc": "示例不抛异常。", "file": "demo.py", "source": "def load():\n    return [1, 2, 3]", "loc": "demo.py:7-8"}, {"id": "clean", "name": "clean", "sig": "clean(items)", "start": 11, "end": 12, "kind": "util", "short": "过滤数据", "role": "保留大于 1 的元素，演示一次列表推导式过滤。", "io": "输入：items（可迭代）<br>输出：list", "where": "调用链第二步，接在 load 之后。", "steps": [{"t": "过滤", "l": "L12", "d": "用列表推导式保留 x > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；items 含不可比较类型时这里会抛 TypeError。"}], "pseudocode": "return [x for x in items if x > 1]", "params": [["items", "可迭代对象", "被过滤的输入"]], "tradeoffs": "返回新列表而不是原地修改，避免副作用。", "gotchas": ["items 含不可比较类型时会 TypeError。"], "up": ["main"], "down": [], "external": "无", "exc": "元素不可比较 → TypeError。", "file": "demo.py", "source": "def clean(items):\n    return [x for x in items if x > 1]", "loc": "demo.py:11-12"}, {"id": "save", "name": "save", "sig": "save(items)", "start": 15, "end": 16, "kind": "util", "short": "输出结果", "role": "演示输出步骤，示例里直接 print。", "io": "输入：items<br>输出：无<br>副作用：打印到 stdout", "where": "调用链最后一步。", "steps": [{"t": "打印", "l": "L16", "d": "调用 print 输出结果。示例用 print 是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"}], "pseudocode": "print(items)", "params": [["items", "任意", "要输出的对象"]], "tradeoffs": "示例用 print 减少依赖。", "gotchas": ["大量输出会拖慢性能。"], "up": ["main"], "down": [], "external": "内置 print", "exc": "无。", "file": "demo.py", "source": "def save(items):\n    print(items)", "loc": "demo.py:15-16"}], "edges": [{"s": "main", "t": "load", "l": "L2"}, {"s": "main", "t": "clean", "l": "L3"}, {"s": "main", "t": "save", "l": "L4"}], "pos": {"main": [20, 122.5, 108, 57], "load": [278, 24.0, 108, 54], "clean": [278, 124.0, 108, 54], "save": [278, 224.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 418, 306.0]};
+const DATA = {"title": "demo.py — 函数调用关系与实现说明", "stats": {"functions": 4, "edges": 3, "call_sites": 3, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 1, "end": 4, "kind": "entry", "short": "入口，串起三个步骤", "role": "程序入口：依次调用 load / clean / save，把数据处理链路串起来。", "io": "输入：无<br>输出：无返回值<br>副作用：由 save 打印", "where": "位于调用链最顶层，是唯一入口。", "steps": [{"t": "读取数据", "l": "L2", "d": "调用 load() 拿到原始数据。示例里返回常量列表 [1, 2, 3]，真实项目应换成读文件或请求接口——换成真实数据源后，这里的调用形式不变，只是 load 内部变复杂。"}, {"t": "清洗", "l": "L3", "d": "调用 clean(data) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 data 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"}, {"t": "保存", "l": "L4", "d": "调用 save(cleaned) 输出结果。示例里是 print，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"}], "pseudocode": "data = load()\ncleaned = clean(data)\nsave(cleaned)", "params": [], "tradeoffs": "入口只做编排，不承载具体逻辑，便于替换任一步骤。", "gotchas": ["任一子步骤抛错都会中断后续步骤。"], "up": [], "down": ["load", "clean", "save"], "external": "无", "exc": "透传子函数的异常。", "file": "demo.py", "source": "def main():\n    data = load()\n    cleaned = clean(data)\n    save(cleaned)", "loc": "demo.py:1-4"}, {"id": "load", "name": "load", "sig": "load()", "start": 7, "end": 8, "kind": "util", "short": "读取原始数据", "role": "返回一份固定的原始数据，示例里是 [1, 2, 3]。", "io": "输入：无<br>输出：list[int]", "where": "调用链第一步，main 直接调用。", "steps": [{"t": "返回常量", "l": "L8", "d": "直接返回常量列表 [1, 2, 3]。这样示例零依赖、可离线运行；换成真实数据源时，要在这里处理 IO 异常与格式错误，而不是让异常冒泡到 main。"}], "pseudocode": "return [1, 2, 3]", "params": [], "tradeoffs": "示例用常量，避免依赖外部文件，方便直接运行。", "gotchas": ["换真实数据源时要处理 IO 异常。"], "up": ["main"], "down": [], "external": "无", "exc": "示例不抛异常。", "file": "demo.py", "source": "def load():\n    return [1, 2, 3]", "loc": "demo.py:7-8"}, {"id": "clean", "name": "clean", "sig": "clean(items)", "start": 11, "end": 12, "kind": "util", "short": "过滤数据", "role": "保留大于 1 的元素，演示一次列表推导式过滤。", "io": "输入：items（可迭代）<br>输出：list", "where": "调用链第二步，接在 load 之后。", "steps": [{"t": "过滤", "l": "L12", "d": "用列表推导式保留 x > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；items 含不可比较类型时这里会抛 TypeError。"}], "pseudocode": "return [x for x in items if x > 1]", "params": [["items", "可迭代对象", "被过滤的输入"]], "tradeoffs": "返回新列表而不是原地修改，避免副作用。", "gotchas": ["items 含不可比较类型时会 TypeError。"], "up": ["main"], "down": [], "external": "无", "exc": "元素不可比较 → TypeError。", "file": "demo.py", "source": "def clean(items):\n    return [x for x in items if x > 1]", "loc": "demo.py:11-12"}, {"id": "save", "name": "save", "sig": "save(items)", "start": 15, "end": 16, "kind": "util", "short": "输出结果", "role": "演示输出步骤，示例里直接 print。", "io": "输入：items<br>输出：无<br>副作用：打印到 stdout", "where": "调用链最后一步。", "steps": [{"t": "打印", "l": "L16", "d": "调用 print 输出结果。示例用 print 是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"}], "pseudocode": "print(items)", "params": [["items", "任意", "要输出的对象"]], "tradeoffs": "示例用 print 减少依赖。", "gotchas": ["大量输出会拖慢性能。"], "up": ["main"], "down": [], "external": "内置 print", "exc": "无。", "file": "demo.py", "source": "def save(items):\n    print(items)", "loc": "demo.py:15-16"}], "edges": [{"s": "main", "t": "load", "l": "L2"}, {"s": "main", "t": "clean", "l": "L3"}, {"s": "main", "t": "save", "l": "L4"}], "pos": {"main": [20, 116.5, 108, 57], "load": [238, 24.0, 108, 54], "clean": [238, 118.0, 108, 54], "save": [238, 212.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 378, 294.0], "viewbox_main": [-6, -2, 378, 294], "default_module": ""};
 const VB0 = DATA.viewbox;
 const FUNCS = Object.fromEntries(DATA.functions.map(f => [f.id, f]));
 const STYLE = {
@@ -156,7 +157,8 @@ const byId = {};
 let selected = null;
 let hiddenMods = new Set();
 let applyModuleFilter = null;
-let vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]};
+const VB_MAIN = DATA.viewbox_main || VB0;
+let vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]};
 
 function applyVB(){
   svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
@@ -448,7 +450,8 @@ window.addEventListener("mouseup", () => {
 document.querySelectorAll(".zoomctl button").forEach(b => {
   b.addEventListener("click", () => {
     const z = b.dataset.z;
-    if (z === "fit") { vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]}; applyVB(); return; }
+    if (z === "fit") { vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]}; applyVB(); return; }
+    if (z === "all") { hiddenMods.clear(); if (typeof applyModuleFilter === "function") applyModuleFilter(); vb = {x:VB0[0], y:VB0[1], w:VB0[2], h:VB0[3]}; applyVB(); return; }
     const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
     zoomAt(z === "in" ? 0.84 : 1.19, cx, cy);
   });
@@ -506,6 +509,11 @@ document.getElementById("stats").innerHTML =
 build();
 const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
 if (firstFn) select(firstFn.id);
+/* large projects open on the entry module only */
+if (DATA.default_module && typeof applyModuleFilter === "function") {
+  MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
+  applyModuleFilter();
+}
 
 /* legend: only the kinds actually used, neutral names */
 const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
