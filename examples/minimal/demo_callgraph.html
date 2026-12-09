@@ -90,6 +90,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
 .mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
 .mini svg{display:block;width:100%;height:auto}
 .mini text{font:11px "Microsoft YaHei",system-ui;fill:#1f2937}
+.mini text.cur{fill:#ffffff;font-weight:600}
 .mini-node:hover rect{stroke-width:2.4}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
@@ -402,11 +403,14 @@ function renderMini(f){
   L.forEach(n => edge(n.x + NW, n.y + NH / 2, xC, midY));
   R.forEach(n => edge(xC + NW, midY, n.x, n.y + NH / 2));
 
-  const box = (x, y, st, label, id, isCur) =>
-    `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
-    `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${st.fill}" stroke="${st.stroke}" ` +
-    `stroke-width="${isCur ? 2.2 : 1.3}"/>` +
-    `<text x="${x + NW / 2}" y="${y + NH / 2 + 4}" text-anchor="middle">${label}</text></g>`;
+  const box = (x, y, st, label, id, isCur) => {
+    const fill = isCur ? "#2f6f9f" : st.fill;
+    const stroke = isCur ? "#1d4e73" : st.stroke;
+    return `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
+      `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${fill}" stroke="${stroke}" ` +
+      `stroke-width="${isCur ? 2.4 : 1.3}"/>` +
+      `<text class="${isCur ? "cur" : ""}" x="${x + NW / 2}" y="${y + NH / 2 + 4}" text-anchor="middle">${label}</text></g>`;
+  };
   L.forEach(n => { h += box(n.x, n.y, stOf(n.id), labelOf(n.id), n.id, false); });
   R.forEach(n => { h += box(n.x, n.y, stOf(n.id), labelOf(n.id), n.id, false); });
   h += box(xC, midY - NH / 2, STYLE[f.kind] || STYLE.util, esc(f.name).slice(0, 20), "", true);
