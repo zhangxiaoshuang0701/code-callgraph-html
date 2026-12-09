@@ -87,6 +87,10 @@ svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
 svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
 svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
 svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
+.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
+.mini svg{display:block;width:100%;height:auto}
+.mini text{font:11px "Microsoft YaHei",system-ui;fill:#1f2937}
+.mini-node:hover rect{stroke-width:2.4}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
@@ -339,6 +343,7 @@ function renderPanel(f){
   inner.innerHTML = `
     <div class="panel-head"><h2>${esc(f.sig)}</h2><button class="close" id="closeBtn">关闭 ✕</button></div>
     <div class="loc">${esc(f.loc || "")}</div>
+    <div class="mini"><svg id="miniSvg"></svg></div>
     <details class="block" open><summary>职责与定位</summary><div class="body role">${f.role}</div></details>
     ${f.where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${f.where}</div></details>` : ""}
     <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${f.io}</div></details>
@@ -359,6 +364,60 @@ function renderPanel(f){
     </div>`;
   inner.querySelector("#closeBtn").onclick = () => select(null);
   inner.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", () => select(a.dataset.goto)));
+  renderMini(f);
+}
+
+/* ego graph: who calls this function (left), the function (center), what it calls (right) */
+function renderMini(f){
+  const svg = document.getElementById("miniSvg");
+  if (!svg) return;
+  const ups = [], downs = [];
+  DATA.edges.forEach(e => {
+    if (e.t === f.id) ups.push(e.s);
+    if (e.s === f.id) downs.push(e.t);
+  });
+  const uniq = a => [...new Set(a)];
+  const U = uniq(ups).slice(0, 8);
+  const D = uniq(downs).slice(0, 8);
+  const rows = Math.max(U.length, D.length, 1);
+  const NW = 148, NH = 30, GAP = 9, PAD = 12, W = 660;
+  const H = Math.max(96, rows * (NH + GAP) - GAP + PAD * 2);
+  const midY = H / 2;
+  const xL = PAD, xC = W / 2 - NW / 2, xR = W - PAD - NW;
+
+  const place = (list, x) => list.map((id, i) => {
+    const top = PAD + (rows - list.length) * (NH + GAP) / 2;
+    return { id, x, y: top + i * (NH + GAP) };
+  });
+  const L = place(U, xL), R = place(D, xR);
+  const stOf = id => (FUNCS[id] && STYLE[FUNCS[id].kind]) || STYLE.util;
+  const labelOf = id => esc(((FUNCS[id] && FUNCS[id].name) || id)).slice(0, 20);
+  let h = '<defs><marker id="mArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">' +
+          '<path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa7b4"/></marker></defs>';
+  const edge = (x1, y1, x2, y2) => {
+    const dx = Math.max(20, Math.abs(x2 - x1) * 0.35);
+    h += `<path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" ` +
+         `stroke="#9aa7b4" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
+  };
+  L.forEach(n => edge(n.x + NW, n.y + NH / 2, xC, midY));
+  R.forEach(n => edge(xC + NW, midY, n.x, n.y + NH / 2));
+
+  const box = (x, y, st, label, id, isCur) =>
+    `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
+    `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${st.fill}" stroke="${st.stroke}" ` +
+    `stroke-width="${isCur ? 2.2 : 1.3}"/>` +
+    `<text x="${x + NW / 2}" y="${y + NH / 2 + 4}" text-anchor="middle">${label}</text></g>`;
+  L.forEach(n => { h += box(n.x, n.y, stOf(n.id), labelOf(n.id), n.id, false); });
+  R.forEach(n => { h += box(n.x, n.y, stOf(n.id), labelOf(n.id), n.id, false); });
+  h += box(xC, midY - NH / 2, STYLE[f.kind] || STYLE.util, esc(f.name).slice(0, 20), "", true);
+
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.innerHTML = h;
+  svg.addEventListener("click", ev => {
+    const g = ev.target.closest("[data-fn]");
+    if (g) select(g.dataset.fn);
+  });
 }
 
 function select(id){
