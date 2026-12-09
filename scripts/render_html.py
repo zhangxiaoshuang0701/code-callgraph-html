@@ -283,6 +283,7 @@ const svg = document.getElementById("graph");
 const NS = "http://www.w3.org/2000/svg";
 const byId = {};
 let selected = null;
+let dimMode = false;   /* keep the selected node dimmed even after the pointer leaves */
 let hiddenMods = new Set();
 let applyModuleFilter = null;
 const VB_MAIN = DATA.viewbox_main || VB0;
@@ -372,7 +373,7 @@ function build(){
     s.textContent = f.short;
     g.addEventListener("click", () => select(f.id));
     g.addEventListener("mouseenter", () => highlight(f.id));
-    g.addEventListener("mouseleave", () => highlight(null));
+    g.addEventListener("mouseleave", () => highlight(dimMode ? selected : null));
     byId[f.id] = g;
   });
   applyVB();
@@ -554,6 +555,7 @@ function select(id){
   const sp = document.getElementById("splitter");
   if (!id) {
     panel.classList.remove("open");
+    dimMode = false;
     highlight(null);
     if (sp) sp.style.display = "none";
     return;
@@ -565,11 +567,13 @@ function select(id){
     if (typeof applyModuleFilter === "function") applyModuleFilter();
   }
   if (byId[id]) byId[id].classList.add("selected");
+  dimMode = true;
+  highlight(id);
   panel.classList.add("open");
   if (sp) sp.style.display = "";
   renderPanel(FUNCS[id]);
   panel.scrollTop = 0;
-  ensureVisible(id);
+  /* keep the current viewport: selecting a node must not scroll the graph */
 }
 
 /* move viewport so the node is not outside the visible area */
@@ -615,13 +619,14 @@ let pan = null;
 const graphwrap = document.getElementById("graphwrap");
 graphwrap.addEventListener("mousedown", ev => {
   if (ev.target.closest(".node") || ev.target.closest(".zoomctl")) return;
-  pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}};
+  pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}, moved:false};
   graphwrap.classList.add("panning");
 });
 window.addEventListener("mousemove", ev => {
   if (!pan) return;
   const r = svg.getBoundingClientRect();
   // 1px of mouse must move the drawing 1px: divide by the real scale
+  if (Math.abs(ev.clientX - pan.x) + Math.abs(ev.clientY - pan.y) > 3) pan.moved = true;
   const sc = Math.min(r.width / pan.vb.w, r.height / pan.vb.h);
   vb.x = pan.vb.x - (ev.clientX - pan.x) / sc;
   vb.y = pan.vb.y - (ev.clientY - pan.y) / sc;
@@ -629,8 +634,11 @@ window.addEventListener("mousemove", ev => {
 });
 window.addEventListener("mouseup", () => {
   if (!pan) return;
+  const blankClick = !pan.moved;
   pan = null;
   graphwrap.classList.remove("panning");
+  /* clicking empty space restores all colors but keeps the drawer open */
+  if (blankClick) { dimMode = false; highlight(null); }
 });
 
 document.querySelectorAll(".zoomctl button").forEach(b => {
