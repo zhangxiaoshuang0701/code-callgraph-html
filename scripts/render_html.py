@@ -33,15 +33,23 @@ import sys
 from pathlib import Path
 
 
-def auto_layout(fns, edges, per_row=6):
-    """Longest-path layering, with in-layer wrapping so wide graphs stay readable."""
+def auto_layout(fns, edges, target_ratio=1.6):
+    """Left-to-right layering: level = column, columns vertically centered on one axis.
+
+    Siblings are spread evenly instead of being sliced at a fixed size:
+    n=13 -> 7+6, n=10 -> 5+5, n=20 -> 7+7+6. Multiple columns of the same level are
+    filled row-by-row so rows line up horizontally.
+    Nodes with many callees get taller so edge anchors have room to spread."""
     names = [f["id"] for f in fns]
     ins = {n: [] for n in names}
+    outdeg = {n: 0 for n in names}
     for e in edges:
         if e["s"] == e["t"]:
-            continue  # self-loop does not affect depth
+            continue
         if e["t"] in ins:
             ins[e["t"]].append(e["s"])
+        if e["s"] in outdeg:
+            outdeg[e["s"]] += 1
     level = {n: 0 for n in names}
     for _ in range(len(names) + 2):
         changed = False
@@ -56,46 +64,43 @@ def auto_layout(fns, edges, per_row=6):
     for n in names:
         layers.setdefault(level[n], []).append(n)
 
-    gap, vgap, top = 44, 76, 20
-    shorts_all = {f["id"]: f.get("short", "") for f in fns}
-    widths = {n: max(96, min(240, max(len(n) * 7 + 34, len(shorts_all.get(n, "")) * 7 + 26)))
-              for n in names}
+    shorts = {f["id"]: f.get("short", "") for f in fns}
+    wmap = {n: max(108, min(250, max(len(n) * 7 + 34, len(shorts.get(n, "")) * 7 + 26)))
+            for n in names}
+    hmap = {n: 54 + min(30, max(0, outdeg.get(n, 0) - 2) * 3) for n in names}
+    colw = max(wmap.values()) + 150
+    rowh = 100  # typical node height + gap
+    gap, top = 46, 24
 
-    max_nodes = max(len(v) for v in layers.values())
-    if max_nodes > per_row:
-        # wide layer -> switch to a left-to-right layout (level = column)
-        shorts = {f["id"]: f.get("short", "") for f in fns}
-        wmap = {n: max(96, min(240, max(len(n) * 7 + 34, len(shorts.get(n, "")) * 7 + 26)))
-                for n in names}
-        colw = max(wmap.values()) + 46
-        rowgap = 70
-        pos = {}
-        for lv, nodes in sorted(layers.items()):
-            for i, n in enumerate(nodes):
-                pos[n] = [20 + lv * colw, 20 + i * rowgap, wmap[n], 50]
-        return pos, "h"
+    chunks = []
+    for lv, nodes in sorted(layers.items()):
+        n = len(nodes)
+        if n <= 1:
+            chunks.append(nodes)
+            continue
+        # Column count is solved from the node count, not capped by a constant.
+        # Want  canvas_w / canvas_h ~= target_ratio, with
+        #   canvas_w ~= cols * colw,  canvas_h ~= (n / cols) * rowh
+        # => cols^2 ~= target_ratio * n * rowh / colw
+        cols = max(1, round(math.sqrt(target_ratio * n * rowh / colw)))
+        # keep at least 6 nodes per column, so small layers stay a single column
+        cols = min(cols, n, max(1, -(-n // 6)))
+        grid = [[] for _ in range(cols)]
+        for i, node in enumerate(nodes):
+            grid[i % cols].append(node)      # row-major: columns line up by row
+        chunks.extend(grid)
 
-    rows = {}
-    for lv, nodes in layers.items():
-        rows[lv] = [nodes[i:i + per_row] for i in range(0, len(nodes), per_row)]
-
-    maxw = 0
-    for lv in rows:
-        for row in rows[lv]:
-            w = sum(widths[n] for n in row) + gap * (len(row) - 1)
-            maxw = max(maxw, w)
-
+    max_h = max(sum(hmap[n] for n in c) + gap * (len(c) - 1) for c in chunks)
     pos = {}
-    y = top
-    for lv in sorted(rows):
-        for row in rows[lv]:
-            total = sum(widths[n] for n in row) + gap * (len(row) - 1)
-            x = 20 + (maxw - total) / 2
-            for n in row:
-                pos[n] = [x, y, widths[n], 50]
-                x += widths[n] + gap
-            y += vgap
-    return pos, "v"
+    col_x = 20
+    for chunk in chunks:
+        h = sum(hmap[n] for n in chunk) + gap * (len(chunk) - 1)
+        y = top + (max_h - h) / 2
+        for n in chunk:
+            pos[n] = [col_x, y, wmap[n], hmap[n]]
+            y += hmap[n] + gap
+        col_x += colw
+    return pos, "h"
 
 
 def compute_box(pos, pad=26):
@@ -285,14 +290,23 @@ function build(){
 
   /* spread edge anchors along node edges, otherwise all edges of a fan-out node
      leave from the same point and collapse into one thick bundle */
-  const outCnt = {}, inCnt = {}, outSeen = {}, inSeen = {};
+  const outCnt = {}, inCnt = {}, outs = {}, ins = {};
   DATA.edges.forEach(e => {
     outCnt[e.s] = (outCnt[e.s] || 0) + 1;
     inCnt[e.t] = (inCnt[e.t] || 0) + 1;
+    (outs[e.s] = outs[e.s] || []).push(e);
+    (ins[e.t] = ins[e.t] || []).push(e);
   });
-  DATA.edges.forEach(e => {
-    e._o = outSeen[e.s] = (outSeen[e.s] || 0) + 1;
-    e._i = inSeen[e.t] = (inSeen[e.t] || 0) + 1;
+  const yOf = id => (DATA.pos[id] ? DATA.pos[id][1] + DATA.pos[id][3] / 2 : 0);
+  const xOf = id => (DATA.pos[id] ? DATA.pos[id][0] + DATA.pos[id][2] / 2 : 0);
+  /* order anchors by the target position, otherwise fan-out edges cross each other */
+  Object.values(outs).forEach(list => {
+    list.sort((a, b) => yOf(a.t) - yOf(b.t) || xOf(a.t) - xOf(b.t));
+    list.forEach((e, k) => { e._o = k + 1; });
+  });
+  Object.values(ins).forEach(list => {
+    list.sort((a, b) => yOf(a.s) - yOf(b.s));
+    list.forEach((e, k) => { e._i = k + 1; });
   });
 
   DATA.edges.forEach((e, i) => {
@@ -305,7 +319,7 @@ function build(){
       const y1 = a[1] + a[3] * e._o / (on + 1);
       const y2 = b[1] + b[3] * e._i / (inn + 1);
       const x1 = a[0] + a[2], x2 = b[0];
-      const dx = Math.max(36, (x2 - x1) * 0.38);
+      const dx = Math.max(52, (x2 - x1) * 0.45);
       const cy1 = y1 + (y2 - y1) * 0.28, cy2 = y2 - (y2 - y1) * 0.28;
       d = `M ${x1} ${y1} C ${x1+dx} ${cy1}, ${x2-dx} ${cy2}, ${x2} ${y2}`;
       lx = mt*mt*mt*x1 + 3*mt*mt*t*(x1+dx) + 3*mt*t*t*(x2-dx) + t*t*t*x2;
