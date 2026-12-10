@@ -6,33 +6,67 @@
 <title>demo.py — 函数调用关系与实现说明</title>
 <style>
 :root{
-  --bg:#f4f6f9; --card:#fff; --border:#d9e1ea; --ink:#1f2937; --muted:#6b7280;
-  --brand:#1f3a5f; --accent:#2f6f9f; --panel-w:460px;
+  color-scheme:light;
+  --bg:#f4f7fb; --card:#fff; --graph-bg:#fbfdff; --tint:#edf5ff; --border:#dce6f2;
+  --ink:#182b43; --muted:#526880; --brand:#163c66; --accent:#195d9c; --link:var(--accent); --scope-ink:#8a411c;
+  --route:#339cff; --crossing:#f3883b; --edge:#7188a2; --selection:#174675;
+  --selection-text:#fff; --selection-ring:#fff; --neighbor-bg:#e9f4ff;
+  --neighbor-ink:#204e7c; --neighbor-border:#7ea8d1;
+  --code-bg:#14243a; --code-ink:#e2efff; --code-muted:#a0b6ce; --panel-w:460px;
+  --entry-fill:#dceeff; --entry-stroke:#689ccd; --train-fill:#e0f2ee; --train-stroke:#4f9289;
+  --eval-fill:#fff0df; --eval-stroke:#be804f; --util-fill:#f1f5fb; --util-stroke:#91a5bf;
+  --cb-fill:#f2eafd; --cb-stroke:#9679bc;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0b0b0c; --card:#18191b; --graph-bg:#101112; --tint:#25272a; --border:#37393d;
+  --ink:#ededed; --muted:#b3b3b3; --brand:#f5f5f5; --accent:#9acfff; --link:#d2d2d2; --scope-ink:#bfbfbf;
+  --route:#83c3ff; --crossing:#f59a56; --edge:#898f98; --selection:#24598b;
+  --selection-ring:#a7d5ff; --neighbor-bg:#263d55; --neighbor-ink:#e5e5e5; --neighbor-border:#658bb1;
+  --code-bg:#101113; --code-ink:#efefef; --code-muted:#adadad;
+  --entry-fill:#253c59; --entry-stroke:#6b9bd0; --train-fill:#203f3d; --train-stroke:#63aa9d;
+  --eval-fill:#483628; --eval-stroke:#bd8a60; --util-fill:#26292e; --util-stroke:#85909f;
+  --cb-fill:#3a2d4d; --cb-stroke:#9a80c0;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
   font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 header{flex:0 0 48px;height:48px;display:flex;align-items:center;gap:16px;
-  padding:0 18px;background:var(--brand);color:#fff;overflow:hidden}
+  padding:0 18px;background:var(--card);color:var(--brand);border-bottom:1px solid var(--border);overflow:hidden}
 header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-header .stats{font-size:12px;opacity:.85;display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
-header .stats .scope{color:#ffd28a;border-left:1px solid rgba(255,255,255,.35);padding-left:14px}
+header .stats{font-size:12px;color:var(--muted);display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
+header .stats .scope{color:var(--scope-ink);border-left:1px solid var(--border);padding-left:14px}
 header .spacer{flex:1 1 auto;min-width:12px}
-header input{flex:0 0 auto;background:#2b4a70;border:1px solid #4a6a90;color:#fff;
+header input{flex:0 0 auto;background:var(--graph-bg);border:1px solid var(--border);color:var(--ink);
   padding:5px 10px;border-radius:6px;font-size:13px;width:190px;outline:none}
-header input::placeholder{color:#a9bed6}
+header input::placeholder{color:var(--muted)}
+header input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 #graphwrap{flex:1 1 auto;min-width:220px;position:relative;margin:10px 0 10px 10px;
-  background:#fbfcfe;border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  background:var(--graph-bg);border:1px solid var(--border);border-radius:10px;overflow:hidden;
   display:flex;flex-direction:column;padding:10px 12px 4px;
   transition:border-color .15s,box-shadow .15s}
-#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,159,.14)}
+#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
 #graph{flex:1 1 auto;min-height:0;width:100%;display:block;touch-action:none;cursor:default}
+[hidden]{display:none!important}
+#graph-3d{flex:1 1 0;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
+#graph-3d.node-hit{cursor:pointer}
+#graph-3d.panning{cursor:grabbing}
+.viewbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 0 auto;padding:7px 10px 0}
+.viewbar button,.viewbar select{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
+  border:1px solid var(--border);border-radius:6px;background:var(--card)}
+.viewbar button{cursor:pointer}
+.viewbar button:hover{background:var(--tint)}
+.viewbar button[aria-pressed="true"]{background:var(--tint);border-color:var(--neighbor-border)}
+#theme-switch{margin-left:auto;white-space:nowrap}
+#space-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#space-picker{max-width:min(220px,100%)}
+#space-status{min-height:1.6em;font-size:12px;color:var(--muted);padding:2px;overflow-wrap:anywhere}
 #splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
 #splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
-  background:#dbe3ec;border-radius:1px;transition:background .15s,width .15s}
+  background:var(--border);border-radius:1px;transition:background .15s,width .15s}
 #splitter:hover::after,#splitter.dragging::after{background:var(--accent);width:3px;left:2.5px}
 #panel{flex:0 0 0;width:0;overflow:hidden;background:var(--card)}
 #panel.open{flex:0 0 var(--panel-w);width:var(--panel-w);overflow-y:auto;
@@ -40,80 +74,82 @@ main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 .panel-inner{padding:16px 18px 40px}
 .panel-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
 .panel-head h2{font-size:17px;margin:0;color:var(--brand);word-break:break-all}
-.panel-head .close{margin-left:auto;border:1px solid var(--border);background:#fff;
+.panel-head .close{margin-left:auto;border:1px solid var(--border);background:var(--card);
   border-radius:6px;cursor:pointer;padding:3px 9px;color:var(--muted);flex:0 0 auto}
 .loc{font-size:12px;color:var(--muted);margin-bottom:12px}
-section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:#fff}
+section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:var(--card)}
 section.block > summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:13px;
   color:var(--brand);list-style:none;display:flex;align-items:center;gap:8px}
 section.block > summary::-webkit-details-marker{display:none}
-section.block > summary::before{content:"\25B8";color:var(--accent);transition:transform .15s}
+section.block > summary::before{content:"\25B8";color:var(--link);transition:transform .15s}
 section.block[open] > summary::before{transform:rotate(90deg)}
 section.block .body{padding:0 12px 12px;font-size:13px}
-.role{color:#374151}
-.step{margin:8px 0;padding-left:10px;border-left:3px solid #cfe0ee}
+.block > summary, .step .t{color:var(--brand)}
+.role{color:var(--ink)}
+.step{margin:8px 0;padding-left:10px;border-left:3px solid var(--border)}
 .step .t{font-weight:600}
-.step .l{font-size:11px;color:#94a3b8;font-family:Consolas,monospace}
-.step .d{color:#4b5563;margin-top:2px}
+.step .l{font-size:11px;color:var(--muted);font-family:Consolas,monospace}
+.step .d{color:var(--ink);margin-top:2px}
 .stepcode{margin:5px 0 2px}
-.stepcode > summary{cursor:pointer;font-size:11px;color:var(--accent);padding:1px 0;list-style:none}
+.stepcode > summary{cursor:pointer;font-size:11px;color:var(--link);padding:1px 0;list-style:none}
 .stepcode > summary::-webkit-details-marker{display:none}
 .stepcode > summary::before{content:"\25B8 ";font-size:10px}
 .stepcode[open] > summary::before{content:"\25BE "}
 .stepcode pre{max-height:340px;overflow:auto;margin:4px 0 0;padding:8px}
-pre{background:#0f172a;color:#d6e4f0;border-radius:8px;padding:11px;overflow:auto;
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:11px;overflow:auto;
   font:12px/1.55 Consolas,"Cascadia Code",monospace;margin:6px 0 0}
-pre.pseudo{background:#f3f7fb;color:#1f3a5f;border:1px solid #d9e6f2}
+pre.pseudo{background:var(--tint);color:var(--brand);border:1px solid var(--border)}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
-th,td{border:1px solid #d9e1ea;padding:5px 8px;text-align:left;vertical-align:top}
-th{background:#eef4fa;color:#334155;font-weight:600}
-.links a{color:var(--accent);text-decoration:none;border-bottom:1px dashed #9dbfd8;
+th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--tint);color:var(--brand);font-weight:600}
+.links a{color:var(--link);text-decoration:none;border-bottom:1px dashed var(--neighbor-border);
   cursor:pointer;margin-right:8px}
-.links a:hover{color:#1f3a5f}
+.links a:hover{color:var(--brand)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;
-  color:var(--muted);background:#fafcfe}
+  color:var(--muted);background:var(--graph-bg)}
 ul.tight{margin:4px 0;padding-left:18px}
 ul.tight li{margin:3px 0}
 svg .node,svg .node rect{cursor:pointer}
 svg .node rect{transition:stroke-width .12s}
 svg .node:hover rect{stroke-width:2.4}
-svg .node.selected rect{stroke:#1f3a5f;stroke-width:2.6}
+svg .node.selected rect{stroke:var(--accent);stroke-width:2.6}
 svg .node.dim{opacity:.25}
-svg .edge{stroke:#8c99a8;fill:none;stroke-width:1.4;opacity:.62}
-svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
+svg .edge{stroke:var(--edge);fill:none;stroke-width:1.4;opacity:.62}
+svg .edge.dashed{stroke:var(--crossing);stroke-dasharray:5 4}
 svg .edge.dim{opacity:.12}
-svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
-svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
-svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
-svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
-.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
+svg .edge.hl{stroke:var(--route);stroke-width:2.2;opacity:1}
+svg .edge.dashed.hl{stroke:var(--crossing)}
+svg .elabel{font-size:9px;fill:var(--muted);paint-order:stroke;stroke:var(--graph-bg);stroke-width:3}
+svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:var(--ink);pointer-events:none}
+svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:none}
+.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--graph-bg)}
 .mini svg{display:block;width:100%;height:auto}
-.mini text{font:11px "Microsoft YaHei",system-ui;fill:#1f2937}
-.mini text.cur{fill:#ffffff;font-weight:600}
+.mini text{font:11px "Microsoft YaHei",system-ui;fill:var(--ink)}
+.mini text.cur{fill:var(--selection-text);font-weight:600}
 .mini-node:hover rect{stroke-width:2.4}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
 .legend-items{display:inline-flex;gap:12px;flex-wrap:wrap;align-items:center}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;
-  border:1.5px solid #7c8794;vertical-align:-1px}
+  border:1.5px solid var(--edge);vertical-align:-1px}
 .modulebar{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 4px;font-size:11.5px}
 .modulebar:empty{display:none}
-.mbtn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:1px 9px;
-  cursor:pointer;color:#475569;font-size:11.5px}
+.mbtn{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:1px 9px;
+  cursor:pointer;color:var(--muted);font-size:11.5px}
 .mbtn:hover{border-color:var(--accent);color:var(--brand)}
 .mbtn.off{opacity:.42;text-decoration:line-through}
-.mbtn[data-mod="__all"]{background:#eef4fa;border-color:#c9d6e3}
+.mbtn[data-mod="__all"]{background:var(--tint);border-color:var(--border)}
 .zoomctl{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:5}
-.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:#fff;
-  border-radius:6px;cursor:pointer;color:#334155;font-size:14px;line-height:1}
-.zoomctl button:hover{background:#eef4fa}
+.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:var(--card);
+  border-radius:6px;cursor:pointer;color:var(--ink);font-size:14px;line-height:1}
+.zoomctl button:hover{background:var(--tint)}
 .zoomctl button.wide{width:auto;padding:0 9px;font-size:12px}
 .code .cl{display:flex;gap:10px;white-space:pre;font:12px/1.55 Consolas,"Cascadia Code",monospace}
-.code .ln{color:#5b7089;user-select:none;text-align:right;min-width:26px}
-.code .ct{color:#d6e4f0}
-.code .cl.cm .ct{color:#7b93a8;font-style:italic}
+.code .ln{color:var(--code-muted);user-select:none;text-align:right;min-width:26px}
+.code .ct{color:var(--code-ink)}
+.code .cl.cm .ct{color:var(--code-muted);font-style:italic}
 @media (max-width:760px){
   header .stats{display:none}
   header input{width:140px}
@@ -129,40 +165,581 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
   <div class="spacer"></div>
   <input id="search" placeholder="搜索函数…" autocomplete="off">
 </header>
+<div class="viewbar" role="group" aria-label="调用图视图">
+  <button id="view-2d" type="button" aria-pressed="true">二维</button>
+  <button id="view-3d" type="button" aria-pressed="false">三维</button>
+  <div id="space-controls" hidden>
+    <select id="space-picker" aria-label="定位函数"></select>
+    <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
+    <button id="space-left" type="button" aria-label="向左旋转">←</button>
+    <button id="space-right" type="button" aria-label="向右旋转">→</button>
+    <button id="space-reset" type="button">适应窗口</button>
+  </div>
+  <button id="theme-switch" type="button">深色模式</button>
+</div>
 <main>
   <div id="graphwrap">
     <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div class="zoomctl">
+    <canvas id="graph-3d" hidden role="img" aria-label="分层三维调用图，拖动旋转，滚轮缩放。点击节点或相连函数名，也可用函数列表查看详情。"></canvas>
+    <div id="zoom-2d" class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
       <button data-z="fit" class="wide" title="只看主干（浅层）">主干</button>
       <button data-z="all" class="wide" title="显示全部函数">全图</button>
     </div>
-    <div class="legend">
+    <div class="legend" id="legend-2d">
       <span id="legendItems" class="legend-items"></span>
       <span>滚轮缩放 · 空白处拖动平移 · 点节点看实现</span>
     </div>
+    <div id="space-status" hidden aria-live="polite"></div>
     <div class="modulebar" id="modulebar"></div>
   </div>
   <div id="splitter" title="拖动调整宽度"></div>
   <div id="panel"><div class="panel-inner" id="panelInner"></div></div>
 </main>
 <script>
-const DATA = {"title": "demo.py — 函数调用关系与实现说明", "stats": {"functions": 4, "edges": 3, "call_sites": 3, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 1, "end": 4, "kind": "entry", "short": "入口，串起三个步骤", "role": "程序入口：依次调用 load / clean / save，把数据处理链路串起来。", "io": "输入：无<br>输出：无返回值<br>副作用：由 save 打印", "where": "位于调用链最顶层，是唯一入口。", "steps": [{"t": "读取数据", "l": "L2", "d": "调用 load() 拿到原始数据。示例里返回常量列表 [1, 2, 3]，真实项目应换成读文件或请求接口——换成真实数据源后，这里的调用形式不变，只是 load 内部变复杂。"}, {"t": "清洗", "l": "L3", "d": "调用 clean(data) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 data 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"}, {"t": "保存", "l": "L4", "d": "调用 save(cleaned) 输出结果。示例里是 print，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"}], "pseudocode": "data = load()\ncleaned = clean(data)\nsave(cleaned)", "params": [], "tradeoffs": "入口只做编排，不承载具体逻辑，便于替换任一步骤。", "gotchas": ["任一子步骤抛错都会中断后续步骤。"], "up": [], "down": ["load", "clean", "save"], "external": "无", "exc": "透传子函数的异常。", "file": "demo.py", "source": "def main():\n    data = load()\n    cleaned = clean(data)\n    save(cleaned)", "loc": "demo.py:1-4"}, {"id": "load", "name": "load", "sig": "load()", "start": 7, "end": 8, "kind": "util", "short": "读取原始数据", "role": "返回一份固定的原始数据，示例里是 [1, 2, 3]。", "io": "输入：无<br>输出：list[int]", "where": "调用链第一步，main 直接调用。", "steps": [{"t": "返回常量", "l": "L8", "d": "直接返回常量列表 [1, 2, 3]。这样示例零依赖、可离线运行；换成真实数据源时，要在这里处理 IO 异常与格式错误，而不是让异常冒泡到 main。"}], "pseudocode": "return [1, 2, 3]", "params": [], "tradeoffs": "示例用常量，避免依赖外部文件，方便直接运行。", "gotchas": ["换真实数据源时要处理 IO 异常。"], "up": ["main"], "down": [], "external": "无", "exc": "示例不抛异常。", "file": "demo.py", "source": "def load():\n    return [1, 2, 3]", "loc": "demo.py:7-8"}, {"id": "clean", "name": "clean", "sig": "clean(items)", "start": 11, "end": 12, "kind": "util", "short": "过滤数据", "role": "保留大于 1 的元素，演示一次列表推导式过滤。", "io": "输入：items（可迭代）<br>输出：list", "where": "调用链第二步，接在 load 之后。", "steps": [{"t": "过滤", "l": "L12", "d": "用列表推导式保留 x > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；items 含不可比较类型时这里会抛 TypeError。"}], "pseudocode": "return [x for x in items if x > 1]", "params": [["items", "可迭代对象", "被过滤的输入"]], "tradeoffs": "返回新列表而不是原地修改，避免副作用。", "gotchas": ["items 含不可比较类型时会 TypeError。"], "up": ["main"], "down": [], "external": "无", "exc": "元素不可比较 → TypeError。", "file": "demo.py", "source": "def clean(items):\n    return [x for x in items if x > 1]", "loc": "demo.py:11-12"}, {"id": "save", "name": "save", "sig": "save(items)", "start": 15, "end": 16, "kind": "util", "short": "输出结果", "role": "演示输出步骤，示例里直接 print。", "io": "输入：items<br>输出：无<br>副作用：打印到 stdout", "where": "调用链最后一步。", "steps": [{"t": "打印", "l": "L16", "d": "调用 print 输出结果。示例用 print 是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"}], "pseudocode": "print(items)", "params": [["items", "任意", "要输出的对象"]], "tradeoffs": "示例用 print 减少依赖。", "gotchas": ["大量输出会拖慢性能。"], "up": ["main"], "down": [], "external": "内置 print", "exc": "无。", "file": "demo.py", "source": "def save(items):\n    print(items)", "loc": "demo.py:15-16"}], "edges": [{"s": "main", "t": "load", "l": "L2"}, {"s": "main", "t": "clean", "l": "L3"}, {"s": "main", "t": "save", "l": "L4"}], "pos": {"main": [20, 116.5, 108, 57], "load": [238, 24.0, 108, 54], "clean": [238, 118.0, 108, 54], "save": [238, 212.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 378, 294.0], "viewbox_main": [-6, -2, 378, 294], "default_module": ""};
+const DATA = {"title": "demo.py — 函数调用关系与实现说明", "stats": {"functions": 4, "edges": 3, "call_sites": 3, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 1, "end": 4, "kind": "entry", "short": "入口，串起三个步骤", "role": "程序入口：依次调用 load / clean / save，把数据处理链路串起来。", "io": "输入：无<br>输出：无返回值<br>副作用：由 save 打印", "where": "位于调用链最顶层，是唯一入口。", "steps": [{"t": "读取数据", "l": "L2", "d": "调用 load() 拿到原始数据。示例里返回常量列表 [1, 2, 3]，真实项目应换成读文件或请求接口——换成真实数据源后，这里的调用形式不变，只是 load 内部变复杂。"}, {"t": "清洗", "l": "L3", "d": "调用 clean(data) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 data 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"}, {"t": "保存", "l": "L4", "d": "调用 save(cleaned) 输出结果。示例里是 print，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"}], "pseudocode": "data = load()\ncleaned = clean(data)\nsave(cleaned)", "params": [], "tradeoffs": "入口只做编排，不承载具体逻辑，便于替换任一步骤。", "gotchas": ["任一子步骤抛错都会中断后续步骤。"], "up": [], "down": ["load", "clean", "save"], "external": "无", "exc": "透传子函数的异常。", "file": "demo.py", "source": "def main():\n    data = load()\n    cleaned = clean(data)\n    save(cleaned)", "loc": "demo.py:1-4"}, {"id": "load", "name": "load", "sig": "load()", "start": 7, "end": 8, "kind": "util", "short": "读取原始数据", "role": "返回一份固定的原始数据，示例里是 [1, 2, 3]。", "io": "输入：无<br>输出：list[int]", "where": "调用链第一步，main 直接调用。", "steps": [{"t": "返回常量", "l": "L8", "d": "直接返回常量列表 [1, 2, 3]。这样示例零依赖、可离线运行；换成真实数据源时，要在这里处理 IO 异常与格式错误，而不是让异常冒泡到 main。"}], "pseudocode": "return [1, 2, 3]", "params": [], "tradeoffs": "示例用常量，避免依赖外部文件，方便直接运行。", "gotchas": ["换真实数据源时要处理 IO 异常。"], "up": ["main"], "down": [], "external": "无", "exc": "示例不抛异常。", "file": "demo.py", "source": "def load():\n    return [1, 2, 3]", "loc": "demo.py:7-8"}, {"id": "clean", "name": "clean", "sig": "clean(items)", "start": 11, "end": 12, "kind": "util", "short": "过滤数据", "role": "保留大于 1 的元素，演示一次列表推导式过滤。", "io": "输入：items（可迭代）<br>输出：list", "where": "调用链第二步，接在 load 之后。", "steps": [{"t": "过滤", "l": "L12", "d": "用列表推导式保留 x > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；items 含不可比较类型时这里会抛 TypeError。"}], "pseudocode": "return [x for x in items if x > 1]", "params": [["items", "可迭代对象", "被过滤的输入"]], "tradeoffs": "返回新列表而不是原地修改，避免副作用。", "gotchas": ["items 含不可比较类型时会 TypeError。"], "up": ["main"], "down": [], "external": "无", "exc": "元素不可比较 → TypeError。", "file": "demo.py", "source": "def clean(items):\n    return [x for x in items if x > 1]", "loc": "demo.py:11-12"}, {"id": "save", "name": "save", "sig": "save(items)", "start": 15, "end": 16, "kind": "util", "short": "输出结果", "role": "演示输出步骤，示例里直接 print。", "io": "输入：items<br>输出：无<br>副作用：打印到 stdout", "where": "调用链最后一步。", "steps": [{"t": "打印", "l": "L16", "d": "调用 print 输出结果。示例用 print 是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"}], "pseudocode": "print(items)", "params": [["items", "任意", "要输出的对象"]], "tradeoffs": "示例用 print 减少依赖。", "gotchas": ["大量输出会拖慢性能。"], "up": ["main"], "down": [], "external": "内置 print", "exc": "无。", "file": "demo.py", "source": "def save(items):\n    print(items)", "loc": "demo.py:15-16"}], "edges": [{"s": "main", "t": "load", "l": "L2"}, {"s": "main", "t": "clean", "l": "L3"}, {"s": "main", "t": "save", "l": "L4"}], "pos": {"main": [20, 116.5, 108, 57], "load": [238, 24.0, 108, 54], "clean": [238, 118.0, 108, 54], "save": [238, 212.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 378, 294.0], "viewbox_main": [-6, -2, 378, 294], "default_module": "", "levels": {"main": 0, "load": 1, "clean": 1, "save": 1}, "view": "2d"};
 const VB0 = DATA.viewbox;
 const FUNCS = Object.fromEntries(DATA.functions.map(f => [f.id, f]));
-const STYLE = {
-  entry:{fill:"#dae8fc",stroke:"#6c8ebf"}, train:{fill:"#d5e8d4",stroke:"#82b366"},
-  eval:{fill:"#fff2cc",stroke:"#d6b656"},  util:{fill:"#f5f5f5",stroke:"#9aa5b1"},
-  cb:{fill:"#f8cecc",stroke:"#b85450"}
-};
+const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
+const STYLE = Object.fromEntries(KIND_ORDER.map(kind => [
+  kind, {fill:`var(--${kind}-fill)`, stroke:`var(--${kind}-stroke)`},
+]));
 const svg = document.getElementById("graph");
+/* Embedded by render_html.py. Both graph views use the same functions and call edges. */
+function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
+  const ctx = canvas.getContext?.("2d");
+  if (!ctx) return null;
+
+  const picker = document.getElementById("space-picker");
+  const focusButton = document.getElementById("space-focus");
+  const status = document.getElementById("space-status");
+  const tiers = Array.from({length: Math.max(...Object.values(data.levels)) + 1}, () => []);
+  const nodes = new Map();
+  for (const fn of data.functions) {
+    const node = {fn, level: data.levels[fn.id], position: []};
+    nodes.set(fn.id, node);
+    tiers[node.level].push(node);
+  }
+
+  const halfHeight = (tiers.length - 1) * 54;
+  // Keep node spacing in world coordinates as busy tiers grow.
+  const stepX = 42, stepZ = 38;
+  const planes = tiers.map((tier, level) => {
+    const cols = Math.ceil(Math.sqrt(tier.length * 1.6));
+    const rows = Math.ceil(tier.length / cols);
+    const y = halfHeight - level * 108;
+    tier.forEach((node, index) => {
+      const row = Math.floor(index / cols);
+      const members = Math.min(cols, tier.length - row * cols);
+      node.position = [(index % cols - (members - 1) / 2) * stepX, y, (row - (rows - 1) / 2) * stepZ];
+    });
+    return {x: Math.max(80, cols * stepX / 2), y, z: Math.max(56, rows * stepZ / 2)};
+  });
+  const outerX = Math.max(...planes.map(plane => plane.x)) + 52;
+  const outerZ = Math.max(...planes.map(plane => plane.z)) + 24;
+
+  const edges = data.edges.map(edge => {
+    const source = nodes.get(edge.s);
+    const target = nodes.get(edge.t);
+    const a = source.position;
+    const d = target.position;
+    const jump = Math.abs(source.level - target.level) > 1;
+    const loop = source === target;
+    const sameTier = source.level === target.level;
+    let b, c;
+    if (loop) {
+      b = [a[0] - 45, a[1] + 39, a[2] + 44];
+      c = [a[0] + 45, a[1] + 39, a[2] + 44];
+    } else if (jump) {
+      const outside = a[0] + d[0] > 0 ? outerX : -outerX;
+      b = [outside, a[1], a[2]];
+      c = [outside, d[1], d[2]];
+    } else {
+      // Opposite directions on a tier bend to opposite sides.
+      const offset = sameTier ? (a[0] < d[0] || (a[0] === d[0] && a[2] < d[2]) ? 27 : -27) : 0;
+      b = [a[0], a[1] + (d[1] - a[1]) * .45 + offset, a[2]];
+      c = [d[0], d[1] + (a[1] - d[1]) * .45 + offset, d[2]];
+    }
+    const path = Array.from({length: 13}, (_, index) => {
+      const t = index / 12;
+      const s = 1 - t;
+      return a.map((v, axis) => s ** 3 * v + 3 * s * s * t * b[axis] +
+        3 * s * t * t * c[axis] + t ** 3 * d[axis]);
+    });
+    return {edge, jump, path};
+  });
+
+  let id = selected;
+  let hovered = null;
+  let focus = false;
+  const initialYaw = -.42, initialPitch = .24;
+  let yaw = initialYaw, pitch = initialPitch, zoom = 1, panX = 0, panY = 0;
+  let width = 0, height = 0, frame = 0, drag = null;
+  let visible = new Set(), permitted = [], hitNodes = [], hitEdges = [], hitLabels = [];
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+  function readColors() {
+    const style = getComputedStyle(canvas);
+    return Object.fromEntries([
+      "ink", "muted", "border", "graph-bg", "route", "crossing", "selection", "selection-text",
+      "selection-ring", "neighbor-bg", "neighbor-ink", "neighbor-border",
+    ].map(name => [name, style.getPropertyValue("--" + name).trim()]));
+  }
+  let colors = readColors();
+
+  function projector() {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const radius = Math.hypot(outerX, halfHeight + 42, outerZ);
+    const camera = radius * 3;
+    function transform([x,y,z]) {
+      const rx = x * cy + z * sy, rz = -x * sy + z * cy;
+      const ry = y * cp - rz * sp, depth = y * sp + rz * cp;
+      const perspective = camera / (camera - depth);
+      return [rx * perspective, -ry * perspective, depth];
+    }
+    const corners = [];
+    for (const x of [-outerX, outerX]) {
+      for (const y of [-halfHeight - 36, halfHeight + 36]) {
+        for (const z of [-outerZ, outerZ]) corners.push(transform([x, y, z]));
+      }
+    }
+    const extentX = Math.max(...corners.map(p => Math.abs(p[0])));
+    const extentY = Math.max(...corners.map(p => Math.abs(p[1])));
+    const scale = Math.min(width * .47 / extentX, height * .46 / extentY) * zoom;
+    return point => {
+      const [x,y,z] = transform(point);
+      return [width / 2 + panX + x * scale, height / 2 + panY + y * scale, z];
+    };
+  }
+
+  function trace(points) {
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+  }
+
+  function drawTiers(project) {
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const {x,y,z} of planes) {
+      trace([[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z],[-x,y,-z]].map(project));
+      for (const u of [-x / 2, 0, x / 2]) trace([[u,y,-z],[u,y,z]].map(project));
+      trace([[-x,y,0],[x,y,0]].map(project));
+    }
+    ctx.stroke();
+  }
+
+  function dot([x,y], radius, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function intersects(box, boxes) {
+    return boxes.some(other => box.x + box.w + 2 > other.x && box.x < other.x + other.w + 2 &&
+      box.y + box.h + 2 > other.y && box.y < other.y + other.h + 2);
+  }
+
+  function label(text, [x,y], color, boxes) {
+    if (x < 0 || x > width || y < 0 || y > height) return;
+    const w = ctx.measureText(text).width + 12;
+    const left = clamp(x + 8, 2, Math.max(2, width - w - 2));
+    const box = {x: left, y: clamp(y - 23, 2, height - 21), w, h: 19};
+    // Prefer the other side of the node if the first position is taken.
+    if (intersects(box, boxes)) box.y = clamp(y + 7, 2, height - 21);
+    if (intersects(box, boxes)) return;
+    boxes.push(box);
+    ctx.fillStyle = colors["graph-bg"];
+    ctx.fillRect(left, box.y, w, box.h);
+    ctx.fillStyle = color;
+    ctx.fillText(text, left + 6, box.y + 13);
+  }
+
+  const selectionFont = "600 15px system-ui, sans-serif";
+  const selectionHoverFont = "700 15px system-ui, sans-serif";
+  const neighborFont = "500 13px system-ui, sans-serif";
+  const neighborHoverFont = "700 13px system-ui, sans-serif";
+
+  function fitName(text, maxTextWidth) {
+    if (ctx.measureText(text).width <= maxTextWidth) return text;
+    // The picker retains the full function name.
+    const chars = Array.from(text);
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (ctx.measureText(chars.slice(0, mid).join("") + "…").width <= maxTextWidth) lo = mid;
+      else hi = mid - 1;
+    }
+    return chars.slice(0, lo).join("") + "…";
+  }
+
+  function labelNeighbor(key, [x,y], boxes) {
+    if (x < 0 || x > width || y < 0 || y > height || width < 40 || height < 26) return;
+    // Reserve the bold width so hovering over a label cannot move its hit area.
+    ctx.font = neighborHoverFont;
+    const text = fitName(nodes.get(key).fn.name, width - 22);
+    const w = Math.ceil(ctx.measureText(text).width) + 16;
+    const h = 24;
+    const middle = clamp(y - h / 2, 2, height - h - 2);
+    const centered = clamp(x - w / 2, 2, width - w - 2);
+    const possibilities = [
+      {x: x + 11, y: middle, w, h},
+      {x: x - 11 - w, y: middle, w, h},
+      {x: centered, y: y - h - 10, w, h},
+      {x: centered, y: y + 10, w, h},
+    ];
+    const box = possibilities.find(b => b.x >= 2 && b.y >= 2 && b.x + w <= width - 2 &&
+      b.y + h <= height - 2 && !intersects(b, boxes));
+    if (!box) return;
+    boxes.push(box);
+    hitLabels.push({...box, key});
+    const anchor = [clamp(x, box.x, box.x + w), clamp(y, box.y, box.y + h)];
+    ctx.beginPath();
+    trace([[x,y], anchor]);
+    ctx.strokeStyle = colors["neighbor-border"];
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, w, h, 5);
+    ctx.fillStyle = colors["neighbor-bg"];
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = colors["neighbor-ink"];
+    ctx.font = key === hovered ? neighborHoverFont : neighborFont;
+    ctx.fillText(text, box.x + 8, box.y + 17);
+  }
+
+  function placeSelection(text, [x,y]) {
+    if (x < 0 || x > width || y < 0 || y > height) return null;
+    ctx.font = selectionHoverFont;
+    const maxTextWidth = width - 30;
+    if (maxTextWidth < 12 || height < 34) return null;
+    text = fitName(text, maxTextWidth);
+    const w = Math.ceil(ctx.measureText(text).width) + 22;
+    const h = 30;
+    const left = clamp(x - w / 2, 3, width - w - 3);
+    const top = clamp(y >= h + 16 ? y - h - 13 : y + 13, 2, height - h - 2);
+    return {text, x: left, y: top, w, h};
+  }
+
+  function drawSelection([x,y], tag) {
+    dot([x,y], 10, colors["selection-ring"]);
+    dot([x,y], 7, colors.selection);
+    if (!tag) return;
+    const anchorX = clamp(x, tag.x + 6, tag.x + tag.w - 6);
+    const anchorY = tag.y < y ? tag.y + tag.h : tag.y;
+    ctx.beginPath();
+    trace([[x,y], [anchorX,anchorY]]);
+    ctx.strokeStyle = colors.selection;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(tag.x, tag.y, tag.w, tag.h, 6);
+    ctx.fillStyle = colors.selection;
+    ctx.fill();
+    ctx.font = id === hovered ? selectionHoverFont : selectionFont;
+    ctx.fillStyle = colors["selection-text"];
+    ctx.fillText(tag.text, tag.x + 11, tag.y + 20);
+  }
+
+  function draw() {
+    frame = 0;
+    if (canvas.hidden || !width || !height) return;
+    ctx.clearRect(0, 0, width, height);
+    const project = projector();
+    drawTiers(project);
+    const active = permitted.filter(({edge}) => edge.s === id || edge.t === id);
+    const neighbors = new Set([id]);
+    for (const {edge} of active) {
+      neighbors.add(edge.s);
+      neighbors.add(edge.t);
+    }
+    const activeEdges = new Set(active);
+    hitEdges = [];
+    hitLabels = [];
+    if (!focus) {
+      ctx.strokeStyle = colors.muted;
+      ctx.lineWidth = .8;
+      ctx.globalAlpha = id ? .15 : .35;
+      for (const item of permitted) {
+        if (activeEdges.has(item)) continue;
+        const points = item.path.map(project);
+        ctx.setLineDash(item.edge.dashed ? [3, 4] : []);
+        ctx.beginPath();
+        trace(points);
+        ctx.stroke();
+        hitEdges.push({item, points});
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    const projected = Array.from(visible, key => ({key, point: project(nodes.get(key).position)}))
+      .sort((a,b) => a.point[2] - b.point[2]);
+    for (const {key, point} of projected) {
+      if (neighbors.has(key)) continue;
+      ctx.globalAlpha = focus ? .22 : .65;
+      dot(point, 2.4, colors.muted);
+    }
+    ctx.globalAlpha = 1;
+    for (const item of active) {
+      const points = item.path.map(project);
+      const last = points.at(-1), before = points.at(-2);
+      const angle = Math.atan2(last[1] - before[1], last[0] - before[0]);
+      const gap = item.edge.t === id ? 12 : 8;
+      const tip = [last[0] - gap * Math.cos(angle), last[1] - gap * Math.sin(angle)];
+      ctx.setLineDash(item.jump || item.edge.dashed ? [5, 4] : []);
+      ctx.strokeStyle = item.jump ? colors.crossing : colors.route;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      let end = points.length - 1;
+      while (end > 1 && Math.hypot(points[end - 1][0] - last[0], points[end - 1][1] - last[1]) < gap) end--;
+      trace([...points.slice(0, end), tip]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      trace([
+        [tip[0] - 7 * Math.cos(angle - .52), tip[1] - 7 * Math.sin(angle - .52)],
+        tip,
+        [tip[0] - 7 * Math.cos(angle + .52), tip[1] - 7 * Math.sin(angle + .52)],
+      ]);
+      ctx.stroke();
+      hitEdges.push({item, points});
+    }
+    for (const {key, point} of projected) {
+      if (key !== id && neighbors.has(key)) {
+        dot(point, 7, colors["graph-bg"]);
+        dot(point, 5, colors.route);
+      }
+    }
+    const current = projected.find(point => point.key === id);
+    const tag = current && placeSelection(nodes.get(id).fn.name, current.point);
+    const boxes = tag ? [tag] : [];
+    for (const {key, point} of projected) {
+      if (key !== id && neighbors.has(key)) labelNeighbor(key, point, boxes);
+    }
+    for (const {key, point} of projected) {
+      if (!id && (visible.size <= 20 || key === hovered)) {
+        ctx.font = key === hovered ? "700 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
+        label(nodes.get(key).fn.name, point, colors.ink, boxes);
+      }
+    }
+    if (!id && zoom >= 1.8 && visible.size > 20) {
+      ctx.font = "12px system-ui, sans-serif";
+      for (const {key, point} of projected) {
+        if (boxes.length >= 24) break;
+        if (key !== hovered) label(nodes.get(key).fn.name, point, colors.muted, boxes);
+      }
+    }
+    if (current) drawSelection(current.point, tag);
+    hitNodes = projected;
+  }
+
+  function schedule() {
+    if (!frame && !canvas.hidden) frame = requestAnimationFrame(draw);
+  }
+
+  function resize() {
+    if (canvas.hidden) return;
+    const box = canvas.getBoundingClientRect();
+    width = box.width;
+    height = box.height;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    schedule();
+  }
+
+  function updateStatus() {
+    const name = id ? nodes.get(id).fn.name : "未选中函数";
+    const incident = id ? permitted.filter(({edge}) => edge.s === id || edge.t === id) : [];
+    const summary = visible.size + " 个函数 · " + tiers.length + " 层 · " + permitted.length + " 条调用";
+    status.textContent = summary + " ｜ " + name + " · " + incident.length + " 条相关调用，" +
+      incident.filter(item => item.jump).length + " 条跨层 ｜ 拖动旋转 · 滚轮缩放 · Shift + 拖动平移";
+  }
+
+  function updateSelection() {
+    picker.value = visible.has(id) ? id : "";
+    focusButton.disabled = !visible.has(id);
+    focusButton.setAttribute("aria-pressed", String(focus));
+    focusButton.textContent = focus ? "显示全量连线" : "仅看选中函数";
+    updateStatus();
+    schedule();
+  }
+
+  function refresh() {
+    visible = new Set(data.functions.filter(matches).map(fn => fn.id));
+    permitted = edges.filter(({edge}) => visible.has(edge.s) && visible.has(edge.t));
+    picker.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = visible.size ? "定位函数…" : "没有匹配函数";
+    picker.appendChild(placeholder);
+    for (const fn of data.functions) {
+      if (!visible.has(fn.id)) continue;
+      const option = document.createElement("option");
+      option.value = fn.id;
+      option.textContent = fn.name + " · 第 " + (data.levels[fn.id] + 1) + " 层";
+      picker.appendChild(option);
+    }
+    if (!visible.has(id)) focus = false;
+    updateSelection();
+    resize();
+  }
+
+  function nearestEdge(x, y) {
+    let nearest = null, best = 6;
+    for (const {item, points} of hitEdges) {
+      for (let i = 1; i < points.length; i++) {
+        const [ax,ay] = points[i - 1], [bx,by] = points[i];
+        const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+        const t = length ? clamp(((x - ax) * dx + (y - ay) * dy) / length, 0, 1) : 0;
+        const distance = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+        if (distance <= best) { best = distance; nearest = item; }
+      }
+    }
+    return nearest;
+  }
+
+  function canvasPoint(event) {
+    const box = canvas.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  }
+
+  function labelAt(x, y) {
+    return hitLabels.find(box => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h);
+  }
+
+  function functionAt(x, y) {
+    const hitLabel = labelAt(x, y);
+    if (hitLabel) return hitLabel.key;
+    let nearest = null, distance = 11 * 11;
+    for (let i = hitNodes.length - 1; i >= 0; i--) {
+      const {key, point} = hitNodes[i];
+      const candidate = (x - point[0]) ** 2 + (y - point[1]) ** 2;
+      if (candidate < distance) {
+        nearest = key;
+        distance = candidate;
+      }
+    }
+    return nearest;
+  }
+
+  function setHovered(key) {
+    if (hovered === key) return;
+    hovered = key;
+    canvas.classList.toggle("node-hit", key !== null);
+    schedule();
+  }
+
+  function pick(event) {
+    const [x,y] = canvasPoint(event);
+    const key = functionAt(x, y);
+    if (key !== null) {
+      onSelect(key);
+      return;
+    }
+    const item = nearestEdge(x, y);
+    if (item) {
+      const {s,t,l} = item.edge;
+      status.textContent = nodes.get(s).fn.name + " → " + nodes.get(t).fn.name + (l ? " · " + l : "");
+    } else {
+      focus = false;
+      id = null;
+      updateSelection();
+    }
+  }
+
+  picker.addEventListener("change", () => { if (picker.value) onSelect(picker.value); });
+  focusButton.addEventListener("click", () => {
+    focus = !focus;
+    updateSelection();
+  });
+  for (const [key, direction] of [["space-left", -1], ["space-right", 1]]) {
+    document.getElementById(key).addEventListener("click", () => { yaw += direction * .35; schedule(); });
+  }
+  document.getElementById("space-reset").addEventListener("click", () => {
+    yaw = initialYaw;
+    pitch = initialPitch;
+    zoom = 1;
+    panX = panY = 0;
+    schedule();
+  });
+  canvas.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    const nextZoom = clamp(zoom * Math.exp(clamp(-ev.deltaY, -160, 160) * .0025), .6, 8);
+    const factor = nextZoom / zoom;
+    const bounds = canvas.getBoundingClientRect();
+    const x = ev.clientX - bounds.left - width / 2;
+    const y = ev.clientY - bounds.top - height / 2;
+    panX = x + (panX - x) * factor;
+    panY = y + (panY - y) * factor;
+    zoom = nextZoom;
+    schedule();
+  }, {passive:false});
+  canvas.addEventListener("pointerdown", ev => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    drag = {id:ev.pointerId, x:ev.clientX, y:ev.clientY, distance:0};
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener("pointermove", ev => {
+    if (!drag) {
+      setHovered(functionAt(...canvasPoint(ev)));
+      return;
+    }
+    if (drag.id !== ev.pointerId) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    drag.x = ev.clientX;
+    drag.y = ev.clientY;
+    drag.distance += Math.hypot(dx, dy);
+    if (drag.distance < 4) return;
+    setHovered(null);
+    canvas.classList.add("panning");
+    if (ev.shiftKey) {
+      panX += dx;
+      panY += dy;
+    } else {
+      yaw += dx * .012;
+      pitch = clamp(pitch + dy * .009, -1.15, 1.15);
+    }
+    schedule();
+  });
+  canvas.addEventListener("pointerleave", () => setHovered(null));
+  function finish(ev) {
+    if (!drag || drag.id !== ev.pointerId) return;
+    const clicked = drag.distance < 4 && ev.type === "pointerup";
+    drag = null;
+    canvas.classList.remove("panning");
+    if (clicked) pick(ev);
+  }
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, finish);
+  new ResizeObserver(resize).observe(canvas);
+
+  return {
+    refresh,
+    recolor() {
+      colors = readColors();
+      schedule();
+    },
+    select(next) {
+      id = next;
+      if (!id) focus = false;
+      updateSelection();
+    },
+  };
+}
+
 const NS = "http://www.w3.org/2000/svg";
 const byId = {};
 let selected = null;
 let dimMode = false;   /* keep the selected node dimmed even after the pointer leaves */
 let hiddenMods = new Set();
 let applyModuleFilter = null;
+let space = null;
+let opened2d = false;
+let query = "";
 const VB_MAIN = DATA.viewbox_main || VB0;
 let vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]};
 
@@ -176,12 +753,15 @@ function el(tag, attrs, parent){
   return e;
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function matchesSearch(f){
+  return (f.name + " " + f.short + " " + f.role).toLowerCase().includes(query);
+}
 
 function build(){
   const defs = el("defs", {}, svg);
   const marker = el("marker", {id:"arrow", viewBox:"0 0 10 10", refX:"9", refY:"5",
     markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"}, defs);
-  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"#8c99a8"}, marker);
+  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"var(--edge)"}, marker);
 
   /* spread edge anchors along node edges, otherwise all edges of a fan-out node
      leave from the same point and collapse into one thick bundle */
@@ -283,7 +863,7 @@ function codeBlock(f){
 }
 function chipList(arr){
   return (arr && arr.length) ? arr.map(x => `<a data-goto="${esc(x)}">${esc(x)}</a>`).join("")
-                             : "<span style='color:#94a3b8'>—</span>";
+                             : "<span style='color:var(--muted)'>—</span>";
 }
 
 function parseRanges(l){
@@ -395,18 +975,18 @@ function renderMini(f){
   const stOf = id => (FUNCS[id] && STYLE[FUNCS[id].kind]) || STYLE.util;
   const labelOf = id => esc(((FUNCS[id] && FUNCS[id].name) || id)).slice(0, 20);
   let h = '<defs><marker id="mArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">' +
-          '<path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa7b4"/></marker></defs>';
+          '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge)"/></marker></defs>';
   const edge = (x1, y1, x2, y2) => {
     const dx = Math.max(20, Math.abs(x2 - x1) * 0.35);
     h += `<path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" ` +
-         `stroke="#9aa7b4" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
+         `stroke="var(--edge)" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
   };
   L.forEach(n => edge(n.x + NW, n.y + NH / 2, xC, midY));
   R.forEach(n => edge(xC + NW, midY, n.x, n.y + NH / 2));
 
   const box = (x, y, st, label, id, isCur) => {
-    const fill = isCur ? "#2f6f9f" : st.fill;
-    const stroke = isCur ? "#1d4e73" : st.stroke;
+    const fill = isCur ? "var(--selection)" : st.fill;
+    const stroke = isCur ? "var(--accent)" : st.stroke;
     return `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
       `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${fill}" stroke="${stroke}" ` +
       `stroke-width="${isCur ? 2.4 : 1.3}"/>` +
@@ -428,6 +1008,7 @@ function renderMini(f){
 function select(id){
   if (selected && byId[selected]) byId[selected].classList.remove("selected");
   selected = id;
+  if (space) space.select(id);
   const panel = document.getElementById("panel");
   const sp = document.getElementById("splitter");
   if (!id) {
@@ -495,6 +1076,7 @@ svg.addEventListener("wheel", ev => {
 let pan = null;
 const graphwrap = document.getElementById("graphwrap");
 graphwrap.addEventListener("mousedown", ev => {
+  if (svg.hasAttribute("hidden") || ev.button !== 0) return;
   if (ev.target.closest(".node") || ev.target.closest(".zoomctl")) return;
   pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}, moved:false};
   graphwrap.classList.add("panning");
@@ -505,6 +1087,7 @@ window.addEventListener("mousemove", ev => {
   // 1px of mouse must move the drawing 1px: divide by the real scale
   if (Math.abs(ev.clientX - pan.x) + Math.abs(ev.clientY - pan.y) > 3) pan.moved = true;
   const sc = Math.min(r.width / pan.vb.w, r.height / pan.vb.h);
+  if (!(sc > 0)) return;
   vb.x = pan.vb.x - (ev.clientX - pan.x) / sc;
   vb.y = pan.vb.y - (ev.clientY - pan.y) / sc;
   applyVB();
@@ -532,6 +1115,31 @@ document.querySelectorAll(".zoomctl button").forEach(b => {
 const splitter = document.getElementById("splitter");
 const panel = document.getElementById("panel");
 const root = document.documentElement;
+const themeButton = document.getElementById("theme-switch");
+const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
+let themePreference;
+try {
+  const savedTheme = localStorage.getItem("cgw-theme");
+  if (savedTheme === "dark" || savedTheme === "light") themePreference = savedTheme;
+} catch (e) {}
+
+function updateTheme(){
+  const theme = themePreference || (systemDark?.matches ? "dark" : "light");
+  root.setAttribute("data-theme", theme);
+  const next = theme === "dark" ? "浅色模式" : "深色模式";
+  themeButton.textContent = next;
+  themeButton.setAttribute("aria-label", "切换到" + next);
+  space?.recolor();
+}
+
+themeButton.addEventListener("click", () => {
+  themePreference = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  try { localStorage.setItem("cgw-theme", themePreference); } catch (e) {}
+  updateTheme();
+});
+systemDark?.addEventListener?.("change", updateTheme);
+updateTheme();
+
 try {
   const saved = localStorage.getItem("cgw-panelw");
   if (saved) root.style.setProperty("--panel-w", saved + "px");
@@ -559,11 +1167,11 @@ window.addEventListener("mouseup", () => {
 
 /* ---------- search / keys ---------- */
 document.getElementById("search").addEventListener("input", ev => {
-  const q = ev.target.value.trim().toLowerCase();
-  if (!q) { highlight(null); return; }
+  query = ev.target.value.trim().toLowerCase();
+  if (space) space.refresh();
+  if (!query) { highlight(null); return; }
   DATA.functions.forEach(f => {
-    const hit = (f.name + " " + f.short + " " + f.role).toLowerCase().includes(q);
-    if (byId[f.id]) byId[f.id].classList.toggle("dim", !hit);
+    if (byId[f.id]) byId[f.id].classList.toggle("dim", !matchesSearch(f));
   });
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") select(null); });
@@ -579,16 +1187,9 @@ document.getElementById("stats").innerHTML =
 
 build();
 const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
-if (firstFn) select(firstFn.id);
-/* large projects open on the entry module only */
-if (DATA.default_module && typeof applyModuleFilter === "function") {
-  MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
-  applyModuleFilter();
-}
 
 /* legend: only the kinds actually used, neutral names */
 const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
-const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
 const usedKinds = new Set(DATA.functions.map(f => f.kind));
 document.getElementById("legendItems").innerHTML = KIND_ORDER
   .filter(k => usedKinds.has(k))
@@ -621,6 +1222,7 @@ if (MODS.length > 1) {
       if (b.dataset.mod === "__all") b.classList.toggle("off", hiddenMods.size === MODS.length);
       else b.classList.toggle("off", hiddenMods.has(b.dataset.mod));
     });
+    if (space) space.refresh();
   };
   bar.addEventListener("click", ev => {
     const b = ev.target.closest(".mbtn");
@@ -633,6 +1235,50 @@ if (MODS.length > 1) {
     applyModuleFilter();
   });
 }
+
+function setView(view){
+  const is3d = view === "3d";
+  const canvas = document.getElementById("graph-3d");
+  canvas.hidden = !is3d;
+  // SVG elements do not reflect the HTML hidden property.
+  svg.toggleAttribute("hidden", is3d);
+  document.getElementById("space-controls").hidden = !is3d;
+  document.getElementById("space-status").hidden = !is3d;
+  document.getElementById("legend-2d").hidden = is3d;
+  document.getElementById("zoom-2d").hidden = is3d;
+  document.getElementById("view-2d").setAttribute("aria-pressed", String(!is3d));
+  document.getElementById("view-3d").setAttribute("aria-pressed", String(is3d));
+  if (is3d && pan) {
+    pan = null;
+    graphwrap.classList.remove("panning");
+  }
+  if (is3d && !space) {
+    space = createCallGraph3D({
+      canvas, data: DATA, selected: selected || firstFn.id, onSelect: select,
+      matches: f => !hiddenMods.has(f.module) && matchesSearch(f),
+    });
+    if (!space) {
+      document.getElementById("view-3d").disabled = true;
+      setView("2d");
+      return;
+    }
+  }
+  if (is3d) space.refresh();
+  else if (!opened2d) {
+    opened2d = true;
+    if (!selected) select(firstFn.id);
+  }
+}
+
+document.getElementById("view-2d").addEventListener("click", () => setView("2d"));
+document.getElementById("view-3d").addEventListener("click", () => setView("3d"));
+if (DATA.view === "2d") {
+  if (DATA.default_module && applyModuleFilter) {
+    MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
+    applyModuleFilter();
+  }
+}
+setView(DATA.view);
 </script>
 </body>
 </html>

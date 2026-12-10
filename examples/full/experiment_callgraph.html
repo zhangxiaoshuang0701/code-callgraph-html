@@ -6,33 +6,67 @@
 <title>experiment.py — 函数调用关系与实现说明</title>
 <style>
 :root{
-  --bg:#f4f6f9; --card:#fff; --border:#d9e1ea; --ink:#1f2937; --muted:#6b7280;
-  --brand:#1f3a5f; --accent:#2f6f9f; --panel-w:460px;
+  color-scheme:light;
+  --bg:#f4f7fb; --card:#fff; --graph-bg:#fbfdff; --tint:#edf5ff; --border:#dce6f2;
+  --ink:#182b43; --muted:#526880; --brand:#163c66; --accent:#195d9c; --link:var(--accent); --scope-ink:#8a411c;
+  --route:#339cff; --crossing:#f3883b; --edge:#7188a2; --selection:#174675;
+  --selection-text:#fff; --selection-ring:#fff; --neighbor-bg:#e9f4ff;
+  --neighbor-ink:#204e7c; --neighbor-border:#7ea8d1;
+  --code-bg:#14243a; --code-ink:#e2efff; --code-muted:#a0b6ce; --panel-w:460px;
+  --entry-fill:#dceeff; --entry-stroke:#689ccd; --train-fill:#e0f2ee; --train-stroke:#4f9289;
+  --eval-fill:#fff0df; --eval-stroke:#be804f; --util-fill:#f1f5fb; --util-stroke:#91a5bf;
+  --cb-fill:#f2eafd; --cb-stroke:#9679bc;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0b0b0c; --card:#18191b; --graph-bg:#101112; --tint:#25272a; --border:#37393d;
+  --ink:#ededed; --muted:#b3b3b3; --brand:#f5f5f5; --accent:#9acfff; --link:#d2d2d2; --scope-ink:#bfbfbf;
+  --route:#83c3ff; --crossing:#f59a56; --edge:#898f98; --selection:#24598b;
+  --selection-ring:#a7d5ff; --neighbor-bg:#263d55; --neighbor-ink:#e5e5e5; --neighbor-border:#658bb1;
+  --code-bg:#101113; --code-ink:#efefef; --code-muted:#adadad;
+  --entry-fill:#253c59; --entry-stroke:#6b9bd0; --train-fill:#203f3d; --train-stroke:#63aa9d;
+  --eval-fill:#483628; --eval-stroke:#bd8a60; --util-fill:#26292e; --util-stroke:#85909f;
+  --cb-fill:#3a2d4d; --cb-stroke:#9a80c0;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
   font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 header{flex:0 0 48px;height:48px;display:flex;align-items:center;gap:16px;
-  padding:0 18px;background:var(--brand);color:#fff;overflow:hidden}
+  padding:0 18px;background:var(--card);color:var(--brand);border-bottom:1px solid var(--border);overflow:hidden}
 header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-header .stats{font-size:12px;opacity:.85;display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
-header .stats .scope{color:#ffd28a;border-left:1px solid rgba(255,255,255,.35);padding-left:14px}
+header .stats{font-size:12px;color:var(--muted);display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
+header .stats .scope{color:var(--scope-ink);border-left:1px solid var(--border);padding-left:14px}
 header .spacer{flex:1 1 auto;min-width:12px}
-header input{flex:0 0 auto;background:#2b4a70;border:1px solid #4a6a90;color:#fff;
+header input{flex:0 0 auto;background:var(--graph-bg);border:1px solid var(--border);color:var(--ink);
   padding:5px 10px;border-radius:6px;font-size:13px;width:190px;outline:none}
-header input::placeholder{color:#a9bed6}
+header input::placeholder{color:var(--muted)}
+header input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 #graphwrap{flex:1 1 auto;min-width:220px;position:relative;margin:10px 0 10px 10px;
-  background:#fbfcfe;border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  background:var(--graph-bg);border:1px solid var(--border);border-radius:10px;overflow:hidden;
   display:flex;flex-direction:column;padding:10px 12px 4px;
   transition:border-color .15s,box-shadow .15s}
-#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,159,.14)}
+#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
 #graph{flex:1 1 auto;min-height:0;width:100%;display:block;touch-action:none;cursor:default}
+[hidden]{display:none!important}
+#graph-3d{flex:1 1 0;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
+#graph-3d.node-hit{cursor:pointer}
+#graph-3d.panning{cursor:grabbing}
+.viewbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 0 auto;padding:7px 10px 0}
+.viewbar button,.viewbar select{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
+  border:1px solid var(--border);border-radius:6px;background:var(--card)}
+.viewbar button{cursor:pointer}
+.viewbar button:hover{background:var(--tint)}
+.viewbar button[aria-pressed="true"]{background:var(--tint);border-color:var(--neighbor-border)}
+#theme-switch{margin-left:auto;white-space:nowrap}
+#space-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#space-picker{max-width:min(220px,100%)}
+#space-status{min-height:1.6em;font-size:12px;color:var(--muted);padding:2px;overflow-wrap:anywhere}
 #splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
 #splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
-  background:#dbe3ec;border-radius:1px;transition:background .15s,width .15s}
+  background:var(--border);border-radius:1px;transition:background .15s,width .15s}
 #splitter:hover::after,#splitter.dragging::after{background:var(--accent);width:3px;left:2.5px}
 #panel{flex:0 0 0;width:0;overflow:hidden;background:var(--card)}
 #panel.open{flex:0 0 var(--panel-w);width:var(--panel-w);overflow-y:auto;
@@ -40,80 +74,82 @@ main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 .panel-inner{padding:16px 18px 40px}
 .panel-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
 .panel-head h2{font-size:17px;margin:0;color:var(--brand);word-break:break-all}
-.panel-head .close{margin-left:auto;border:1px solid var(--border);background:#fff;
+.panel-head .close{margin-left:auto;border:1px solid var(--border);background:var(--card);
   border-radius:6px;cursor:pointer;padding:3px 9px;color:var(--muted);flex:0 0 auto}
 .loc{font-size:12px;color:var(--muted);margin-bottom:12px}
-section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:#fff}
+section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:var(--card)}
 section.block > summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:13px;
   color:var(--brand);list-style:none;display:flex;align-items:center;gap:8px}
 section.block > summary::-webkit-details-marker{display:none}
-section.block > summary::before{content:"\25B8";color:var(--accent);transition:transform .15s}
+section.block > summary::before{content:"\25B8";color:var(--link);transition:transform .15s}
 section.block[open] > summary::before{transform:rotate(90deg)}
 section.block .body{padding:0 12px 12px;font-size:13px}
-.role{color:#374151}
-.step{margin:8px 0;padding-left:10px;border-left:3px solid #cfe0ee}
+.block > summary, .step .t{color:var(--brand)}
+.role{color:var(--ink)}
+.step{margin:8px 0;padding-left:10px;border-left:3px solid var(--border)}
 .step .t{font-weight:600}
-.step .l{font-size:11px;color:#94a3b8;font-family:Consolas,monospace}
-.step .d{color:#4b5563;margin-top:2px}
+.step .l{font-size:11px;color:var(--muted);font-family:Consolas,monospace}
+.step .d{color:var(--ink);margin-top:2px}
 .stepcode{margin:5px 0 2px}
-.stepcode > summary{cursor:pointer;font-size:11px;color:var(--accent);padding:1px 0;list-style:none}
+.stepcode > summary{cursor:pointer;font-size:11px;color:var(--link);padding:1px 0;list-style:none}
 .stepcode > summary::-webkit-details-marker{display:none}
 .stepcode > summary::before{content:"\25B8 ";font-size:10px}
 .stepcode[open] > summary::before{content:"\25BE "}
 .stepcode pre{max-height:340px;overflow:auto;margin:4px 0 0;padding:8px}
-pre{background:#0f172a;color:#d6e4f0;border-radius:8px;padding:11px;overflow:auto;
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:11px;overflow:auto;
   font:12px/1.55 Consolas,"Cascadia Code",monospace;margin:6px 0 0}
-pre.pseudo{background:#f3f7fb;color:#1f3a5f;border:1px solid #d9e6f2}
+pre.pseudo{background:var(--tint);color:var(--brand);border:1px solid var(--border)}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
-th,td{border:1px solid #d9e1ea;padding:5px 8px;text-align:left;vertical-align:top}
-th{background:#eef4fa;color:#334155;font-weight:600}
-.links a{color:var(--accent);text-decoration:none;border-bottom:1px dashed #9dbfd8;
+th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--tint);color:var(--brand);font-weight:600}
+.links a{color:var(--link);text-decoration:none;border-bottom:1px dashed var(--neighbor-border);
   cursor:pointer;margin-right:8px}
-.links a:hover{color:#1f3a5f}
+.links a:hover{color:var(--brand)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;
-  color:var(--muted);background:#fafcfe}
+  color:var(--muted);background:var(--graph-bg)}
 ul.tight{margin:4px 0;padding-left:18px}
 ul.tight li{margin:3px 0}
 svg .node,svg .node rect{cursor:pointer}
 svg .node rect{transition:stroke-width .12s}
 svg .node:hover rect{stroke-width:2.4}
-svg .node.selected rect{stroke:#1f3a5f;stroke-width:2.6}
+svg .node.selected rect{stroke:var(--accent);stroke-width:2.6}
 svg .node.dim{opacity:.25}
-svg .edge{stroke:#8c99a8;fill:none;stroke-width:1.4;opacity:.62}
-svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
+svg .edge{stroke:var(--edge);fill:none;stroke-width:1.4;opacity:.62}
+svg .edge.dashed{stroke:var(--crossing);stroke-dasharray:5 4}
 svg .edge.dim{opacity:.12}
-svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
-svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
-svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
-svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
-.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
+svg .edge.hl{stroke:var(--route);stroke-width:2.2;opacity:1}
+svg .edge.dashed.hl{stroke:var(--crossing)}
+svg .elabel{font-size:9px;fill:var(--muted);paint-order:stroke;stroke:var(--graph-bg);stroke-width:3}
+svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:var(--ink);pointer-events:none}
+svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:none}
+.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--graph-bg)}
 .mini svg{display:block;width:100%;height:auto}
-.mini text{font:11px "Microsoft YaHei",system-ui;fill:#1f2937}
-.mini text.cur{fill:#ffffff;font-weight:600}
+.mini text{font:11px "Microsoft YaHei",system-ui;fill:var(--ink)}
+.mini text.cur{fill:var(--selection-text);font-weight:600}
 .mini-node:hover rect{stroke-width:2.4}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
 .legend-items{display:inline-flex;gap:12px;flex-wrap:wrap;align-items:center}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;
-  border:1.5px solid #7c8794;vertical-align:-1px}
+  border:1.5px solid var(--edge);vertical-align:-1px}
 .modulebar{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 4px;font-size:11.5px}
 .modulebar:empty{display:none}
-.mbtn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:1px 9px;
-  cursor:pointer;color:#475569;font-size:11.5px}
+.mbtn{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:1px 9px;
+  cursor:pointer;color:var(--muted);font-size:11.5px}
 .mbtn:hover{border-color:var(--accent);color:var(--brand)}
 .mbtn.off{opacity:.42;text-decoration:line-through}
-.mbtn[data-mod="__all"]{background:#eef4fa;border-color:#c9d6e3}
+.mbtn[data-mod="__all"]{background:var(--tint);border-color:var(--border)}
 .zoomctl{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:5}
-.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:#fff;
-  border-radius:6px;cursor:pointer;color:#334155;font-size:14px;line-height:1}
-.zoomctl button:hover{background:#eef4fa}
+.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:var(--card);
+  border-radius:6px;cursor:pointer;color:var(--ink);font-size:14px;line-height:1}
+.zoomctl button:hover{background:var(--tint)}
 .zoomctl button.wide{width:auto;padding:0 9px;font-size:12px}
 .code .cl{display:flex;gap:10px;white-space:pre;font:12px/1.55 Consolas,"Cascadia Code",monospace}
-.code .ln{color:#5b7089;user-select:none;text-align:right;min-width:26px}
-.code .ct{color:#d6e4f0}
-.code .cl.cm .ct{color:#7b93a8;font-style:italic}
+.code .ln{color:var(--code-muted);user-select:none;text-align:right;min-width:26px}
+.code .ct{color:var(--code-ink)}
+.code .cl.cm .ct{color:var(--code-muted);font-style:italic}
 @media (max-width:760px){
   header .stats{display:none}
   header input{width:140px}
@@ -129,40 +165,581 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
   <div class="spacer"></div>
   <input id="search" placeholder="搜索函数…" autocomplete="off">
 </header>
+<div class="viewbar" role="group" aria-label="调用图视图">
+  <button id="view-2d" type="button" aria-pressed="true">二维</button>
+  <button id="view-3d" type="button" aria-pressed="false">三维</button>
+  <div id="space-controls" hidden>
+    <select id="space-picker" aria-label="定位函数"></select>
+    <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
+    <button id="space-left" type="button" aria-label="向左旋转">←</button>
+    <button id="space-right" type="button" aria-label="向右旋转">→</button>
+    <button id="space-reset" type="button">适应窗口</button>
+  </div>
+  <button id="theme-switch" type="button">深色模式</button>
+</div>
 <main>
   <div id="graphwrap">
     <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div class="zoomctl">
+    <canvas id="graph-3d" hidden role="img" aria-label="分层三维调用图，拖动旋转，滚轮缩放。点击节点或相连函数名，也可用函数列表查看详情。"></canvas>
+    <div id="zoom-2d" class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
       <button data-z="fit" class="wide" title="只看主干（浅层）">主干</button>
       <button data-z="all" class="wide" title="显示全部函数">全图</button>
     </div>
-    <div class="legend">
+    <div class="legend" id="legend-2d">
       <span id="legendItems" class="legend-items"></span>
       <span>滚轮缩放 · 空白处拖动平移 · 点节点看实现</span>
     </div>
+    <div id="space-status" hidden aria-live="polite"></div>
     <div class="modulebar" id="modulebar"></div>
   </div>
   <div id="splitter" title="拖动调整宽度"></div>
   <div id="panel"><div class="panel-inner" id="panelInner"></div></div>
 </main>
 <script>
-const DATA = {"title": "experiment.py — 函数调用关系与实现说明", "stats": {"functions": 11, "edges": 15, "call_sites": 19, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 285, "end": 305, "kind": "entry", "short": "命令行入口，分派 train / evaluate", "role": "命令行入口：解析 argv，按子命令分派到训练或独立评测。同一脚本靠 train / evaluate 子命令区分两种运行模式；两种模式共享同一套参数解析，但产物与副作用完全不同（训练写目录，评测写 JSON）。", "io": "输入：sys.argv（command、--model、--output、--adapter、--text、--epochs、--max-steps、--batch-size、--accumulation、--lr）<br>输出：无返回值<br>副作用：训练会创建目录并写多个文件；评测会写一个结果 JSON", "where": "位于程序最顶层，是唯一的入口。<b>--command<\/b> 决定走哪条分支：<code>train<\/code> 走训练路径（main → train → load/rows/encode/validation_loss/batch/save_json/rate），<code>evaluate<\/code> 走评测路径（main → evaluate → load/rows/prompt/save_json）。两条路径完全独立，不会同时执行。", "steps": [{"t": "构造解析器", "l": "L286", "d": "argparse.ArgumentParser()，不设 prog/subparser，command 直接作为位置参数。"}, {"t": "注册子命令", "l": "L287", "d": "parser.add_argument('command', choices=['train','evaluate'])；非法值由 argparse 拦截并打印用法后退出。"}, {"t": "注册公共参数", "l": "L289-291", "d": "--model 默认 /model（容器内只读挂载）；--output 必填，语义随命令变化：train 是新建训练目录，evaluate 是结果 JSON 文件路径。"}, {"t": "注册评测专用参数", "l": "L293-295", "d": "--adapter 指定 LoRA 目录，省略表示只评测基座；--text 提供单条问题，进入交互推理。后两个是评测专用参数，训练路径会忽略它们——两个模式共用一套参数表，靠命令分支区分用途。"}, {"t": "注册训练专用参数", "l": "L297-303", "d": "--epochs=3；--max-steps=0（0 表示按 epochs 完整训练，正数限制优化器更新次数）；--batch-size=4（评测时也是生成批大小）；--accumulation=2（梯度累积）；--lr=3e-4。"}, {"t": "解析与分派", "l": "L304-305", "d": "parse_args() 后，三元表达式 command=='train' 时调 train(args)，否则调 evaluate(args)。"}], "pseudocode": "args = parser.parse_args()\nif args.command == 'train':\n    train(args)\nelse:\n    evaluate(args)", "params": [["command", "train / evaluate", "位置参数，决定分派分支"], ["--model", "/model", "基座模型目录（容器内只读挂载）"], ["--output", "必填", "train：新建训练目录；evaluate：结果 JSON 路径"], ["--adapter", "None", "评测时挂载的 LoRA 适配器目录"], ["--text", "None", "提供单条问题，进入交互推理"], ["--epochs", "3", "训练轮数"], ["--max-steps", "0", ">0 时限制优化器更新次数，不会超过 epochs 的总步数"], ["--batch-size", "4", "训练小批大小；评测时也是生成批大小"], ["--accumulation", "2", "梯度累积组数，有效 batch ≈ batch_size × accumulation"], ["--lr", "3e-4", "AdamW 基础学习率"]], "tradeoffs": "用子命令而不是两个脚本：训练与评测共享同一份参数解析和模型加载约定，减少不一致；代价是 main 需要同时容纳两套参数，靠文档与默认值区分用途。评测默认只加载基座，指定 --adapter 才挂 LoRA，方便做基座 / 适配器对照。", "gotchas": ["--output 是必填项，漏写会直接退出（SystemExit 2）。", "交互模式（--text）不读 test 集，accuracy 为 null。", "train 与 evaluate 对 --output 的解释不同，传错会得到目录或文件。"], "up": [], "down": ["train", "evaluate"], "external": "argparse（ArgumentParser / add_argument / parse_args）、sys.argv", "exc": "参数缺失或非法时 argparse 抛 SystemExit(2)；分派本身不抛异常。", "file": "experiment.py", "source": "def main():\n    parser = argparse.ArgumentParser()\n    parser.add_argument('command', choices=['train', 'evaluate'])\n    # /model 是容器内基座模型的只读挂载路径，在其他环境运行时需显式修改。\n    parser.add_argument('--model', default='/model')\n    # train 时 output 是新建训练目录；evaluate 时 output 是结果 JSON 文件路径。\n    parser.add_argument('--output', required=True)\n    # 仅 evaluate 使用：适配器目录；省略表示只加载基座。\n    parser.add_argument('--adapter')\n    # 仅 evaluate 使用：提供单条问题以进入交互推理模式。\n    parser.add_argument('--text')\n    # 以下参数用于训练；batch-size 也控制评测时每批生成多少条。\n    parser.add_argument('--epochs', type=int, default=3)\n    # 0 表示按 epochs 完整训练；正数限制优化器更新次数，不会超过 epochs 的总步数。\n    parser.add_argument('--max-steps', type=int, default=0)\n    parser.add_argument('--batch-size', type=int, default=4)\n    # 累计多少个小批次再更新一次；有效 batch 约为 batch-size × accumulation。\n    parser.add_argument('--accumulation', type=int, default=2)\n    parser.add_argument('--lr', type=float, default=3e-4)\n    args = parser.parse_args()\n    train(args) if args.command == 'train' else evaluate(args)", "loc": "experiment.py:285-305"}, {"id": "train", "name": "train", "sig": "train(args)", "start": 109, "end": 224, "kind": "train", "short": "LoRA SFT 训练主流程", "role": "在单张 Ascend NPU 上把基座模型用 LoRA 做有监督微调：只对 assistant 答案算损失，用梯度累积撑起有效 batch，每轮在验证集上算 token 加权损失，只在验证损失改善时保存 adapter，最后断言权重确实落盘。本文件最长、最核心的函数（约 115 行）。", "io": "输入：args（output / model / epochs / max_steps / batch_size / accumulation / lr）<br>输出：output/adapter/（A/B 矩阵 + 分词器）、training_config.json、train_metrics.jsonl、summary.json<br>副作用：创建目录、写文件、占用 NPU 显存；无返回值", "where": "训练路径的主干：main → train 之后，train 依次调用 load（拿基座）、rows + encode（读数据）、validation_loss（算基线）、batch（组张量）、LambdaLR(rate)（注册调度）、save_json（落盘）。它几乎串起了所有工具函数，是理解整个训练流程的入口。", "steps": [{"t": "建立输出目录、加载基座", "l": "L110-115", "d": "mkdir(parents=True, exist_ok=False) 目录已存在直接抛错，强制“新实验用新目录”，防止覆盖旧结果。load(args.model) 统一拿 bf16 基座（内部 set_seed(42)、校验 NPU）。use_cache=False 关闭训练时无用的 KV cache。"}, {"t": "注入 LoRA、冻结基座", "l": "L121-125", "d": "LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, target_modules=['q_proj','v_proj'])；有效权重 W + (α/r)·B·A，缩放系数 = 16/8 = 2。28 层 × q/v 各一对 A/B → 56 对、112 个小矩阵。trainable 只收 requires_grad=True 的新增参数。"}, {"t": "编码数据 + 初始验证", "l": "L127-131", "d": "data = [encode(tokenizer, r) for r in rows('train')]；valid 同理。pad = pad_token_id。initial = validation_loss(...) 是训练前基线，此时 LoRA 分支为零，相当于基座表现。"}, {"t": "优化器 + 预热/衰减调度", "l": "L133-144", "d": "AdamW(lr, weight_decay=0.01) 解耦权重衰减。per_epoch = ceil(ceil(len(data)/bs)/accum)：默认 200/4=50 小批，累积 2 → 25 step/轮，3 轮 75 step。warmup = max(1, 10%×steps)；rate(step) 线性升到 1 再线性衰减到 0。"}, {"t": "每轮：打乱、切批、逐 microbatch 前向反向", "l": "L163-182", "d": "状态：best=initial、best_epoch=0、step=0、started=monotonic()、zero_grad(set_to_none=True)。每轮 random.Random(42+epoch).shuffle(data) 独立随机源可复现。model.train() 让 LoRA dropout 生效。组内每个 microbatch 前向，assert isfinite(loss)，(loss/len(group)).backward() 按组平均后累积。"}, {"t": "一组结束：裁剪 → 更新 → 记录", "l": "L184-202", "d": "clip_grad_norm_(trainable, 1.0) 裁到 1.0 并返回裁剪前范数；assert isfinite(norm) and norm > 0（NaN/Inf 或恰好 0 都视为异常）。step() / scheduler.step() / zero_grad。记录 event（loss / grad_norm / lr / elapsed）并追加 train_metrics.jsonl。step >= steps 时 break。"}, {"t": "每轮验证、保存与收尾", "l": "L204-224", "d": "current = validation_loss(...)。current < best 或 best_epoch == 0 时更新 best 并 save_pretrained(adapter) / tokenizer.save_pretrained（第一轮必存，之后只在改善时覆盖）。save_json(summary.json) 记录 initial/best/best_epoch/completed_steps/last_loss/elapsed/peak_allocated_gib。最后 assert adapter_model.safetensors 存在。"}], "pseudocode": "for epoch in 1..args.epochs:\n    random.Random(42+epoch).shuffle(data)\n    model.train()\n    for group in chunks(batches, args.accumulation):\n        for mb in group:\n            loss = model(**batch(mb, pad)).loss\n            assert torch.isfinite(loss).item()\n            (loss / len(group)).backward()\n        norm = clip_grad_norm_(trainable, 1.0)\n        optimizer.step(); scheduler.step(); optimizer.zero_grad(set_to_none=True)\n        step += 1\n        if step >= steps: break\n    current = validation_loss(model, valid, pad)\n    if current < best or best_epoch == 0:\n        model.save_pretrained(output/'adapter')\n    if step >= steps: break\nassert (output/'adapter'/'adapter_model.safetensors').is_file()", "params": [["r / lora_alpha", "8 / 16", "低秩维度 8；缩放系数 α/r = 2"], ["lora_dropout", "0.05", "只作用在 LoRA 分支上"], ["target_modules", "q_proj, v_proj", "只在这两个线性层旁挂低秩分支"], ["lr", "3e-4", "AdamW 基础学习率，LambdaLR 再乘倍率"], ["weight_decay", "0.01", "解耦权重衰减，抑制过拟合"], ["grad clip", "1.0", "按参数总范数裁剪，防梯度爆炸"], ["batch × accum", "4 × 2", "有效 batch = 8；200 条 → 25 step/轮"], ["max_seq_len", "256", "encode() 里 assert，超长直接报错不截断"]], "tradeoffs": "选权重口径取“最佳已训练轮次”，不是“基座 vs 各轮”统一选优；只存 A/B 适配器 + 分词器，不复制基座、不合并进原模型；基座 bf16、LoRA 参数 fp32；训练 loss 是“小批 token 平均再按组平均”，与验证集的“token 加权平均”不同。", "gotchas": ["训练日志 loss 不能直接和 validation_loss 比大小（口径不同）。", "每轮都完整跑验证集；max_steps 很小时验证次数看着比步数还多。", "一次性编码全部数据进内存；换大数据集需改流式。", "只存 adapter，不存优化器/调度器状态 → 不能精确续训。"], "up": ["main"], "down": ["load", "rows", "encode", "validation_loss", "batch", "save_json", "rate"], "external": "pathlib.Path、peft（get_peft_model / LoraConfig）、torch.optim（AdamW / LambdaLR）、math.ceil、random.Random、json.dumps、time.monotonic、torch.npu.max_memory_allocated", "exc": "输出目录已存在 → FileExistsError；loss 非有限 → AssertionError；梯度范数 0/非有限 → AssertionError。", "file": "experiment.py", "source": "def train(args):\n    output = Path(args.output)\n    # 输出目录必须不存在，防止重复运行覆盖已有训练成果；请为新实验指定新目录。\n    output.mkdir(parents=True, exist_ok=False)\n    model, tokenizer = load(args.model)\n    # 训练不需要自回归推理的 KV cache，关闭它以减少无用缓存。\n    model.config.use_cache = False\n    # PEFT 冻结基座并在目标层加入 LoRA：有效权重 W + (alpha/r)·B·A。\n    # r=8 决定低秩中间维度；alpha=16，所以缩放系数为 2；dropout=0.05 仅作用于 LoRA 分支。\n    # 本模型共 28 层，每层 q_proj、v_proj 各一对 A/B，总共 56 对、112 个小矩阵。\n    # q_proj 的 A=[8,1024]、B=[2048,8]；v_proj 的 A=[8,1024]、B=[1024,8]。\n    # PEFT 默认会将这里的可训练 LoRA 浮点参数提升为 FP32，基座保持 BF16。\n    model = get_peft_model(model, LoraConfig(task_type='CAUSAL_LM', r=8, lora_alpha=16,\n                           lora_dropout=0.05, target_modules=['q_proj', 'v_proj']))\n    model.print_trainable_parameters()\n    # 仅将 requires_grad=True 的参数交给优化器，本配置中就是新增的 LoRA 参数。\n    trainable = [p for p in model.parameters() if p.requires_grad]\n    # 训练集用于梯度更新；验证集只用于计算损失和选权重，训练过程不读取测试集。\n    data = [encode(tokenizer, r) for r in rows('train')]\n    valid = [encode(tokenizer, r) for r in rows('validation')]\n    pad = tokenizer.pad_token_id\n    # 先记录尚未训练时的验证损失，作为对照。LoRA 默认初始化使修正分支起初为零。\n    initial = validation_loss(model, valid, pad)\n    # AdamW 根据梯度及其历史统计更新参数；weight_decay 提供权重衰减。\n    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)\n    # 一次 step 指优化器更新一次，不是处理一个小批次。\n    # 本次 200 条 / batch=4 = 50 小批次；每累积 2 批更新一次，得到 25 step/轮。\n    per_epoch = math.ceil(math.ceil(len(data)/args.batch_size)/args.accumulation)\n    # 默认 3 轮共 75 step；max_steps 非零时用于限制更新次数，方便两步试跑。\n    steps = min(args.max_steps, per_epoch*args.epochs) if args.max_steps else per_epoch*args.epochs\n    # 前约 10% 的更新逐渐提高学习率；剩余更新线性衰减。小试跑至少预热 1 步。\n    warmup = max(1, int(steps*0.1))\n    # LambdaLR 要求返回基础学习率的倍数；step 是调度器的步索引。\n    def rate(step):\n        return (step+1)/warmup if step < warmup else max(0.0, (steps-step)/max(1, steps-warmup))\n    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, rate)\n    # 保存实际参数配置，方便复现实验；此处不保存优化器状态，因此不是断点续训检查点。\n    config = dict(vars(args))\n    config.update(train_examples=len(data), validation_examples=len(valid), optimizer_steps=steps,\n                  trainable_parameters=sum(p.numel() for p in trainable),\n                  total_parameters=sum(p.numel() for p in model.parameters()),\n                  dtype='bfloat16 base / float32 LoRA', device=DEVICE, seed=42,\n                  attention='eager', max_sequence_length=256, loss='assistant tokens only')\n    save_json(output / 'training_config.json', config)\n    print(json.dumps({'initial_validation_loss': initial, **config}, ensure_ascii=False), flush=True)\n    history = []\n    # 记录验证损失和最佳训练轮次；best_epoch=0 表示还没保存任何训练后的权重。\n    best = initial\n    best_epoch = 0\n    step = 0\n    # 计时从这里开始；不包含前面的模型加载、数据编码和初始验证。\n    started = time.monotonic()\n    # 清除参数梯度，设为 None 可以避免不必要的清零写入；首次更新前和每次更新后都要清理。\n    optimizer.zero_grad(set_to_none=True)\n    for epoch in range(1, args.epochs+1):\n        # 每轮以固定但不同的种子打乱训练样本，避免每轮都按相同顺序学习。\n        random.Random(42+epoch).shuffle(data)\n        # 验证函数会切换到 eval，所以每轮训练开始时要切回 train，使 LoRA dropout 生效。\n        model.train()\n        losses = []\n        batches = [data[i:i+args.batch_size] for i in range(0, len(data), args.batch_size)]\n        # 把小批次分组实现梯度累积：默认 2 个 batch=4 的小批次，对应有效 batch=8。\n        for start in range(0, len(batches), args.accumulation):\n            group = batches[start:start+args.accumulation]\n            for examples in group:\n                # 一次前向计算得到答案 token 的交叉熵损失，原始基座也参与计算，但不更新其权重。\n                loss = model(**batch(examples, pad)).loss\n                # 发现 NaN 或无穷损失立即停止，避免继续写出无效权重。\n                assert torch.isfinite(loss).item(), 'Non-finite loss'\n                # 按本组实际批次数平均损失，再累积梯度；可处理最后一组批次数不足的情况。\n                # 这里平均的是小批次的 token 平均损失，并非严格按整组答案 token 总数加权。\n                # backward 只计算/累积梯度，真正修改参数要等 optimizer.step。\n                (loss/len(group)).backward()\n                losses.append(loss.item())\n            # 在累积结束后将梯度总范数裁剪到 1.0；返回值 norm 是裁剪前的范数。\n            norm = torch.nn.utils.clip_grad_norm_(trainable, 1.0).item()\n            assert math.isfinite(norm) and norm > 0, 'Invalid or zero gradients'\n            # 每个累积组只更新一次 LoRA 参数。\n            optimizer.step()\n            # 更新调度器，设置下一次优化器更新所使用的学习率。\n            scheduler.step()\n            optimizer.zero_grad(set_to_none=True)\n            step += 1\n            # 记录该累积组的平均训练 loss；lr 是调度后的值，即下一步学习率。\n            event = {'step': step, 'epoch': epoch, 'loss': sum(losses[-len(group):])/len(group),\n                     'grad_norm': norm, 'lr': scheduler.get_last_lr()[0],\n                     'elapsed_seconds': round(time.monotonic()-started, 2)}\n            history.append(event)\n            print(json.dumps(event), flush=True)\n            # 每次更新追加一行指标，即使后续训练失败，也保留已经完成的步骤记录。\n            with (output/'train_metrics.jsonl').open('a') as stream:\n                stream.write(json.dumps(event)+'\\n')\n            if step >= steps:\n                break\n        # 每个 epoch（或达到 max_steps 后的部分 epoch）结束，都在验证集上评估。\n        current = validation_loss(model, valid, pad)\n        print(json.dumps({'epoch':epoch, 'validation_loss':current}), flush=True)\n        # 第一轮一定保存一份训练后适配器；之后只有验证损失改善才覆盖。\n        # 因此这里选择“最佳已训练轮次”，不是在基座与所有轮次之间统一选优。\n        if current < best or best_epoch == 0:\n            best, best_epoch = current, epoch\n            # 保存 A/B 适配器权重及其配置，不复制完整基座，也不将修正合并到原模型。\n            model.save_pretrained(output/'adapter', safe_serialization=True)\n            # 同时保存分词器与模板，使用适配器时仍需加载匹配的基座。\n            tokenizer.save_pretrained(output/'adapter')\n        # 保存训练摘要。peak_allocated_gib 是 PyTorch 跟踪的 NPU 已分配显存峰值，\n        # 不等于 npu-smi 显示的整卡占用；elapsed_seconds 包含本循环中的验证和保存。\n        save_json(output/'summary.json', {'initial_validation_loss':initial, 'best_validation_loss':best,\n                  'best_epoch':best_epoch, 'completed_steps':step,\n                  'last_training_loss':history[-1]['loss'],\n                  'elapsed_seconds':round(time.monotonic()-started, 2),\n                  'peak_allocated_gib':torch.npu.max_memory_allocated()/1024**3})\n        if step >= steps:\n            break\n    # 最终检查权重文件存在；独立 evaluate 进程还会实际重新加载，验证文件可用。\n    assert (output/'adapter'/'adapter_model.safetensors').is_file()", "loc": "experiment.py:109-224"}, {"id": "evaluate", "name": "evaluate", "sig": "evaluate(args)", "start": 228, "end": 282, "kind": "eval", "short": "加载权重并生成评测", "role": "加载基座或 LoRA 适配器，批量贪心生成回答，评测 JSON 合规率与分类准确率；同一函数还服务单条交互推理。评测与训练完全解耦，用独立进程重新加载权重，顺带验证保存的文件真实可用。", "io": "输入：args（model / adapter / output / text / batch_size）<br>输出：结果 JSON（accuracy、json_compliance、predictions）<br>副作用：写 args.output 文件、打印逐条预测", "where": "评测路径的主干：main → evaluate → load（拿基座或适配器）→ rows（读 test）→ prompt（渲染输入）→ save_json（写结果）。", "steps": [{"t": "加载模型、可选挂适配器", "l": "L229-236", "d": "load(args.model) 先拿基座；args.adapter 存在时 PeftModel.from_pretrained(..., is_trainable=False) 挂载；eval() 关 dropout；use_cache=True 加速自回归生成。"}, {"t": "准备测试数据", "l": "L238-244", "d": "padding_side='left'（解码器批量生成要求，保证最后位置是有效 token）；test = rows('test')；--text 时用 prepare_data.SYSTEM 构造单条交互样本，标准答案置为 '{}'。"}, {"t": "分批渲染输入", "l": "L248-252", "d": "按 batch_size 分组，用 prompt() 渲染每条的 messages[:-1]（只给 system/user 与助手开始标记，绝不把标准答案作为输入），再 tokenizer 加 padding。"}, {"t": "贪心生成", "l": "L254-255", "d": "generate(max_new_tokens=32, do_sample=False) 每步取最高概率 token；pad/eos token 显式传入避免警告。"}, {"t": "切前缀解码", "l": "L257-258", "d": "generate 的返回包含输入前缀，按填充后的输入宽度 inputs['input_ids'].shape[1] 切掉，只解码新生成部分。切错会连提示一起解码，导致输出里混入 system/user 文本，后续 JSON 解析必然失败。"}, {"t": "解析与校验", "l": "L259-271", "d": "json.loads 严格解析；valid = 是 dict 且键恰为 {category} 且属于四类；解析失败则 valid=False。expected 只在生成后用于评分，不参与生成。"}, {"t": "汇总与落盘", "l": "L275-282", "d": "accuracy（交互模式为 None）、json_compliance、count；save_json(args.output, result)；打印去掉 predictions 的摘要。"}], "pseudocode": "model = load(args.model)\nif args.adapter:\n    model = PeftModel.from_pretrained(model, args.adapter)\nmodel.eval(); model.config.use_cache = True\ntokenizer.padding_side = 'left'\nfor group in chunks(test, batch_size):\n    inputs = tokenizer([prompt(r) for r in group], padding=True)\n    out = model.generate(**inputs, max_new_tokens=32, do_sample=False)\n    texts = tokenizer.batch_decode(out[:, inputs.shape[1]:], skip_special_tokens=True)\n    ... json.loads + 格式校验 ...\nresult = {accuracy, json_compliance, predictions}\nsave_json(args.output, result)", "params": [["batch_size", "4", "每批生成条数"], ["max_new_tokens", "32", "单条回答上限"], ["do_sample", "False", "贪心解码，不随机采样"], ["padding_side", "left", "解码器批量生成要求"], ["CATEGORIES", "四种", "退款 / 物流 / 产品咨询 / 其他"], ["enable_thinking", "False", "关闭思考模板，直接输出 JSON"]], "tradeoffs": "评测与训练完全解耦：独立进程重新加载权重，验证文件真实可用；严格解析完整回答，不剥离 Markdown，以便真实衡量格式遵守率；交互模式复用同一函数，只是把 test 换成单条样本。", "gotchas": ["JSON 解析失败只记 valid=False，不会中断评测。", "交互模式没有标准答案，accuracy 写成 null。", "prepare_data 是项目内另一文件，缺它会 ImportError。", "生成内容可能含 Markdown 包裹，严格解析会判为不合规——这是刻意的。"], "up": ["main"], "down": ["load", "rows", "prompt", "save_json"], "external": "peft.PeftModel、prepare_data.SYSTEM、json.loads / dumps、time.monotonic", "exc": "JSON 解析失败 → valid=False；交互模式无标准答案 → accuracy=None；--adapter 路径无效 → from_pretrained 抛错。", "file": "experiment.py", "source": "def evaluate(args):\n    model, tokenizer = load(args.model)\n    # 不指定 adapter 就评测基座；指定后，在相同基座上挂载保存的 LoRA，推理时不训练。\n    if args.adapter:\n        model = PeftModel.from_pretrained(model, args.adapter, is_trainable=False)\n    # 切换为评估模式，关闭 dropout 等训练专用随机行为；这本身不等于关闭梯度。\n    model.eval()\n    # 自回归生成时启用 KV cache，复用已生成前缀的键值，避免每个新 token 都重复算前缀。\n    model.config.use_cache = True\n    # 解码器模型做批量生成时左侧填充，让每条提示的最后一个位置都是有效 token。\n    tokenizer.padding_side = 'left'\n    test = rows('test')\n    # 交互模式用用户问题替换测试集；空对象仅为复用样本结构，没有人工标准类别。\n    if args.text:\n        from prepare_data import SYSTEM\n        test = [{'id':'interactive', 'messages':[{'role':'system','content':SYSTEM},\n                 {'role':'user','content':args.text}, {'role':'assistant','content':'{}'}]}]\n    predictions = []\n    # 计时从这里开始；不包含前面的模型加载、数据编码和初始验证。\n    started = time.monotonic()\n    for start in range(0, len(test), args.batch_size):\n        group = test[start:start+args.batch_size]\n        # 只传入 system/user 及助手开始提示，绝不把标准答案作为生成输入。\n        inputs = tokenizer([prompt(tokenizer, r['messages'][:-1]) for r in group],\n                           return_tensors='pt', padding=True).to(DEVICE)\n        # 贪心解码：每步选最高概率 token，不随机采样；最多生成 32 个新 token。\n        generated = model.generate(**inputs, max_new_tokens=32, do_sample=False,\n                  pad_token_id=tokenizer.pad_token_id, eos_token_id=tokenizer.eos_token_id)\n        # generate 的返回包含输入前缀；按填充后的输入宽度切掉前缀，只解码新生成的回答。\n        texts = tokenizer.batch_decode(generated[:, inputs['input_ids'].shape[1]:], skip_special_tokens=True)\n        for row, text in zip(group, texts):\n            # 严格解析完整回答，不剥离 Markdown 或额外解释，以便真实衡量 JSON 格式遵守情况。\n            try:\n                parsed = json.loads(text.strip())\n                # 合规要求：必须为对象、只有 category 字段、且类别属于固定四类。\n                valid = isinstance(parsed, dict) and set(parsed) == {'category'} and parsed['category'] in CATEGORIES\n            except (ValueError, TypeError):\n                parsed, valid = {}, False\n            # 标准答案只在生成完成后用于评分；交互模式的标准类别为 None。\n            expected = json.loads(row['messages'][-1]['content']).get('category')\n            pred = {'id':row['id'], 'input':row['messages'][1]['content'], 'expected':expected,\n                    'output':text, 'json_valid':valid,\n                    'correct':(valid and parsed['category'] == expected) if expected is not None else None}\n            predictions.append(pred)\n            print(json.dumps(pred, ensure_ascii=False), flush=True)\n    # 准确率要求格式合规且类别正确；JSON 合规率只看格式与取值范围。\n    # 交互模式没有标准答案，所以 accuracy 为 None（写成 JSON 后显示 null）。\n    result = {'model':args.model, 'adapter':args.adapter, 'split':'test' if not args.text else 'interactive',\n              'count':len(predictions),\n              'accuracy':None if args.text else sum(r['correct'] for r in predictions)/len(predictions),\n              'json_compliance':sum(r['json_valid'] for r in predictions)/len(predictions),\n              'generation':{'do_sample':False, 'max_new_tokens':32, 'enable_thinking':False},\n              'elapsed_seconds':round(time.monotonic()-started, 2), 'predictions':predictions}\n    save_json(args.output, result)\n    print(json.dumps({k:v for k,v in result.items() if k != 'predictions'}, ensure_ascii=False), flush=True)", "loc": "experiment.py:228-282"}, {"id": "load", "name": "load", "sig": "load(model_path)", "start": 40, "end": 56, "kind": "util", "short": "加载分词器与基座模型", "role": "固定随机种子、校验 NPU 可用，以 BF16 从本地目录加载基座模型和分词器；训练、基座评测、适配器评测都从这里开始，保证三处入口的设备、精度、种子一致。", "io": "输入：model_path（本地模型目录）<br>输出：(model, tokenizer)<br>副作用：设置全局随机种子与 NPU 设备", "where": "被 train 与 evaluate 共同调用，是所有路径的“第 0 步”。它不做任何训练，只负责把模型与环境准备好。", "steps": [{"t": "固定种子", "l": "L42", "d": "set_seed(42) 覆盖 Python / NumPy / PyTorch，尽量提高可复现性（不保证跨环境逐位一致）。"}, {"t": "校验设备", "l": "L44-45", "d": "assert torch.npu.is_available()，失败直接报错，避免静默改用 CPU；set_device('npu:0') 固定第 0 张卡。"}, {"t": "加载分词器", "l": "L47-49", "d": "local_files_only=True 禁止联网；pad_token 借用 eos_token，后续靠 attention_mask 与 labels 遮罩区分真实结束符与填充。"}, {"t": "加载模型", "l": "L52-53", "d": "torch_dtype=bfloat16 降存储与计算成本（不是 4-bit 量化）；attn_implementation='eager' 用常规注意力实现，便于昇腾环境运行。"}, {"t": "搬到 NPU", "l": "L55", "d": "model.to(DEVICE) 把模型搬到 NPU。之后所有输入张量也必须放到同一设备，否则前向会报设备不一致；DEVICE 是模块级常量 'npu:0'，训练与评测共用。"}], "pseudocode": "set_seed(42)\nassert torch.npu.is_available()\ntorch.npu.set_device('npu:0')\ntokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)\ntokenizer.pad_token = tokenizer.eos_token\nmodel = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.bfloat16,\n                                               attn_implementation='eager', local_files_only=True)\nmodel.to('npu:0')\nreturn model, tokenizer", "params": [["model_path", "/model", "本地模型目录，禁止联网下载"], ["torch_dtype", "bfloat16", "基座精度；LoRA 参数由 PEFT 提升为 fp32"], ["attn_implementation", "eager", "常规注意力实现，便于昇腾运行"], ["local_files_only", "True", "只用本地文件，避免意外联网"]], "tradeoffs": "统一走 load() 而不是各函数自行 from_pretrained，保证三处入口的设备、精度、种子一致；代价是 load 不感知调用方差异。", "gotchas": ["NPU 不可用会 AssertionError，不会回退 CPU。", "pad_token=eos_token 是借用，必须靠 mask 区分。", "模型目录缺失或命名不匹配 → OSError。"], "up": ["train", "evaluate"], "down": [], "external": "transformers（set_seed / AutoTokenizer / AutoModelForCausalLM）、torch.npu（is_available / set_device）", "exc": "NPU 不可用 → AssertionError；模型目录缺失 → OSError；local_files_only 禁止联网。", "file": "experiment.py", "source": "def load(model_path):\n    # 固定 Python / NumPy / PyTorch 等随机种子，尽量提高可复现性；不保证跨环境逐位一致。\n    set_seed(42)\n    # 设备不可用就报错，避免意外改用 CPU 继续执行。\n    assert torch.npu.is_available(), 'Ascend NPU unavailable'\n    torch.npu.set_device(DEVICE)\n    # 只使用指定目录中的模型文件，禁止自动联网下载。分词器把文本映射为 token ID。\n    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)\n    # 借用结束符作为填充值；后面必须通过 attention_mask 和 labels 遮罩区分真实结束符与填充。\n    tokenizer.pad_token = tokenizer.eos_token\n    # BF16 加载基座，降低存储和计算成本；这是浮点精度设置，不是 4-bit 量化。\n    # eager 使用常规注意力实现，便于这次小模型实验在昇腾环境运行。\n    model = AutoModelForCausalLM.from_pretrained(\n        model_path, torch_dtype=torch.bfloat16, attn_implementation='eager', local_files_only=True)\n    # 把模型放到 NPU；输入张量也必须放到同一设备。\n    model.to(DEVICE)\n    return model, tokenizer", "loc": "experiment.py:40-56"}, {"id": "rows", "name": "rows", "sig": "rows(split)", "start": 36, "end": 37, "kind": "util", "short": "读取 JSONL 数据", "role": "读取 data/<split>.jsonl，逐行 JSON 解析为样本字典列表；每行是一条完整对话样本（含 id 与 messages）。路径相对脚本所在目录，换工作目录也能找到数据。", "io": "输入：split（train / validation / test）<br>输出：list[dict]，每条含 id 与 messages<br>副作用：读磁盘", "where": "被 train（读 train / validation）与 evaluate（读 test）调用，是数据流的起点：rows → encode → batch → 模型。", "steps": [{"t": "拼路径", "l": "L37", "d": "ROOT / 'data' / f'{split}.jsonl'；ROOT = Path(__file__).resolve().parent，不依赖当前工作目录。"}, {"t": "读全文", "l": "L37", "d": "read_text() 一次读入整个文件，splitlines() 按行切分；JSONL 每行是一条完整样本。空行也会被切出来，后面 json.loads 会因此抛错——数据文件不应有尾部空行。"}, {"t": "逐行解析", "l": "L37", "d": "逐行 json.loads 组装成列表返回。没有 try/except：任何一行格式错误都会让整个读取失败，这是刻意的“快速失败”，避免带着坏数据继续训练。"}], "pseudocode": "text = (ROOT / 'data' / f'{split}.jsonl').read_text()\nreturn [json.loads(line) for line in text.splitlines()]", "params": [["split", "train / validation / test", "对应 data/<split>.jsonl"]], "tradeoffs": "一次读入全部行（200 条量级），简单直接；大数据集需改流式 / IterableDataset。用 ROOT 而不是 cwd，保证从任意目录启动都能找到数据。", "gotchas": ["文件不存在 → FileNotFoundError。", "空行或非法 JSON → JSONDecodeError。", "数据量变大后一次读入会占内存。"], "up": ["train", "evaluate"], "down": [], "external": "pathlib.Path.read_text、json.loads", "exc": "文件不存在 → FileNotFoundError；非法 JSON → JSONDecodeError。", "file": "experiment.py", "source": "def rows(split):\n    return [json.loads(line) for line in (ROOT / 'data' / f'{split}.jsonl').read_text().splitlines()]", "loc": "experiment.py:36-37"}, {"id": "encode", "name": "encode", "sig": "encode(tokenizer, row)", "start": 65, "end": 76, "kind": "util", "short": "构造只对答案计损的样本", "role": "把一条完整对话变成监督训练样本：前缀不参与损失，仅答案 token 参与，答案末尾补 eos 让模型学会停止。这是 answer-only SFT 的核心实现。", "io": "输入：tokenizer、row（messages）<br>输出：{'input_ids', 'labels'}<br>副作用：无（纯函数）", "where": "训练路径的数据加工步骤：rows 读原始 JSONL → encode 转成监督样本 → batch 拼成张量。评测路径不走 encode（评测无需算损失）。", "steps": [{"t": "取消息", "l": "L66", "d": "取出 messages，最后一条是标准 assistant 回答。约定是“最后一轮即监督目标”，如果数据里有多轮 assistant 回复，只有最后一条会被学习。"}, {"t": "编码前缀", "l": "L68", "d": "prompt(messages[:-1]) 渲染成“等待助手回答”的提示，再 encode(add_special_tokens=False)；模板已含特殊标记。"}, {"t": "编码答案", "l": "L70", "d": "messages[-1]['content'] + tokenizer.eos_token 一起编码，让模型同时学会何时结束。"}, {"t": "长度断言", "l": "L72", "d": "prefix+answer ≤ 256 直接 assert，超长报错而不是截断。截断会悄悄丢掉答案尾部，让模型学到不完整的输出，而这种错误在训练 loss 上几乎看不出来。"}, {"t": "构造 labels", "l": "L76", "d": "labels = [-100]*len(prefix) + answer；-100 表示该位置不计损失，模型内部做 next-token shift，调用方无需手工左移。"}], "pseudocode": "prefix = encode(prompt(messages[:-1]))\nanswer = encode(messages[-1].content + eos)\nassert len(prefix) + len(answer) <= 256\nreturn {input_ids: prefix + answer, labels: [-100]*len(prefix) + answer}", "params": [["max_seq_len", "256", "硬上限，超出直接 assert 报错"], ["-100", "忽略标记", "labels 中不计损失的占位值"], ["eos", "追加", "让模型学会结束回答"]], "tradeoffs": "只对答案算损失（answer-only），而不是整段对话；这是本实验的核心设计，决定模型只学“怎么答”，不学“怎么复述提示”。前缀仍参与上下文计算。", "gotchas": ["超长序列会 AssertionError，而不是截断。", "prompt 里 add_generation_prompt=True 会加助手开始标记。", "labels 长度必须与 input_ids 一致。"], "up": ["train"], "down": ["prompt"], "external": "tokenizer.encode、tokenizer.eos_token", "exc": "超长序列 → AssertionError。", "file": "experiment.py", "source": "def encode(tokenizer, row):\n    messages = row['messages']\n    # 去掉最后的标准答案，把其余消息转成“等待助手回答”的前缀；模板已有特殊标记。\n    prefix = tokenizer.encode(prompt(tokenizer, messages[:-1]), add_special_tokens=False)\n    # 答案末尾加 eos，让模型同时学会何时结束回答。\n    answer = tokenizer.encode(messages[-1]['content'] + tokenizer.eos_token, add_special_tokens=False)\n    # 本实验序列上限为 256 token；超长直接报错，避免静默截断答案导致错误监督。\n    assert len(prefix) + len(answer) <= 256, 'Increase documented sequence limit; never truncate answers'\n    # input_ids 是完整输入；labels 中 -100 表示忽略该位置的损失。\n    # 模型内部会进行 next-token 对齐（shift），调用方无需手工将 labels 左移。\n    # 提示仍参与上下文计算，只是不要求模型学习复述提示。\n    return {'input_ids': prefix+answer, 'labels': [-100]*len(prefix)+answer}", "loc": "experiment.py:65-76"}, {"id": "batch", "name": "batch", "sig": "batch(examples, pad_id)", "start": 79, "end": 90, "kind": "util", "short": "右填充为批量张量", "role": "把不同长度的样本右侧补齐，组成 [batch_size, seq_len] 的三张张量：input_ids、labels、attention_mask，并直接推到 NPU。", "io": "输入：examples（encode 输出列表）、pad_id<br>输出：三个张量，位于 DEVICE<br>副作用：无", "where": "训练与验证共用的张量组装步骤：encode 产出变长样本 → batch 补齐成批 → 模型前向。", "steps": [{"t": "定长", "l": "L81", "d": "取本批最长序列，再向上对齐到 8 的倍数。对齐是为了让张量尺寸规整、减少显存碎片；按批内最长而不是全局最长，避免短样本被过度填充。"}, {"t": "三分支填充", "l": "L86-89", "d": "input_ids 用 pad_id；labels 用 -100（填充不计损失）；attention_mask 真实 token 为 1、填充为 0。"}, {"t": "建张量", "l": "L86-90", "d": "torch.tensor(..., device=DEVICE) 一次构造并推到 NPU，避免先建在 CPU 再搬运带来的额外拷贝；这也是 batch 函数直接依赖 DEVICE 全局常量的原因。"}], "pseudocode": "length = ceil(max(len(e.input_ids)) / 8) * 8\nreturn {k: tensor([fill(e, k) for e in examples], device=DEVICE)\n        for k in ['input_ids', 'labels', 'attention_mask']}", "params": [["pad_id", "eos_id", "input_ids 的填充值"], ["-100", "忽略标记", "labels 的填充值，不能是 pad_id"], ["对齐倍数", "8", "长度向上取整到 8 的倍数"]], "tradeoffs": "attention_mask 与模型内部因果遮罩作用不同：前者防看填充，后者防看未来 token；两者结合才能正确训练。", "gotchas": ["examples 为空时 max() 抛错。", "labels 填充必须是 -100，否则填充位置会算损失。", "batch 是 eager 构造张量，大 batch 会有瞬间内存峰值。"], "up": ["train", "validation_loss"], "down": [], "external": "math.ceil、torch.tensor", "exc": "examples 为空 → ValueError（max() of empty sequence）。", "file": "experiment.py", "source": "def batch(examples, pad_id):\n    # 取本批次最长序列，再向上对齐到 8 的倍数；减少填充并保持规整尺寸。\n    length = math.ceil(max(len(e['input_ids']) for e in examples)/8)*8\n    # 下面的三分支分别处理：\n    # input_ids：用 pad_id 补齐；labels：用 -100 补齐，填充不计入损失；\n    # attention_mask：真实 token 为 1，填充为 0，防止注意力使用填充内容。\n    # 这里的 attention_mask 与模型内部防止看到未来 token 的因果遮罩作用不同。\n    return {key: torch.tensor([\n        (e['input_ids']+[pad_id]*(length-len(e['input_ids']))) if key == 'input_ids'\n        else (e['labels']+[-100]*(length-len(e['labels']))) if key == 'labels'\n        else ([1]*len(e['input_ids'])+[0]*(length-len(e['input_ids'])))\n        for e in examples], device=DEVICE) for key in ['input_ids', 'labels', 'attention_mask']}", "loc": "experiment.py:79-90"}, {"id": "validation_loss", "name": "validation_loss", "sig": "validation_loss(model, dataset, pad_id)", "start": 94, "end": 106, "kind": "util", "short": "验证集加权损失", "role": "在验证集上分批前向，按有效答案 token 数加权求平均损失；用于选最佳训练轮次，也是初始化基线（initial）的来源。", "io": "输入：model、dataset、pad_id<br>输出：float 平均损失<br>副作用：把 model 切到 eval 模式", "where": "被 train 调用两次：训练前算 initial 基线，每轮结束算 current 决定是否保存。是“选最佳权重”的判据。", "steps": [{"t": "评估模式", "l": "L92-96", "d": "@torch.inference_mode() 禁用梯度记录；model.eval() 关 dropout 等训练专用行为。"}, {"t": "分批前向", "l": "L98-104", "d": "每 4 条一批调用 batch；tokens = (labels[:,1:] != -100).sum() 统计真正参与损失的答案 token。"}, {"t": "加权累加", "l": "L104-105", "d": "total += loss × tokens；count += tokens，按 token 数加权而不是按批平均。这样长短答案在验证集里的权重才正确；代价是返回值与训练日志里的 loss 口径不同，不能直接比较。"}, {"t": "返回", "l": "L106", "d": "返回 total / count，即全验证集按答案 token 加权的平均损失。这个值被 train 用来决定是否保存 adapter；dataset 为空时 count 为 0 会除零。"}], "pseudocode": "model.eval()\nfor start in range(0, len(dataset), 4):\n    inputs = batch(dataset[start:start+4], pad_id)\n    tokens = (inputs.labels[:,1:] != -100).sum()\n    total += model(**inputs).loss * tokens\n    count += tokens\nreturn total / count", "params": [["batch", "4", "验证批大小"], ["加权方式", "按答案 token 数", "而非简单批次平均"], ["inference_mode", "装饰器", "禁用梯度，降低显存与计算"]], "tradeoffs": "按 token 加权而不是按批平均，避免答案长短不同导致权重偏差；这正是训练 loss 与验证 loss 不可直接比较的原因。", "gotchas": ["dataset 为空会除零。", "inference_mode 下不能 backward。", "函数会把 model 切到 eval，调用方需自行切回 train。"], "up": ["train"], "down": ["batch"], "external": "model.eval()、model(**inputs)、torch.inference_mode", "exc": "dataset 为空 → ZeroDivisionError。", "file": "experiment.py", "source": "def validation_loss(model, dataset, pad_id):\n    # 切换为评估模式，关闭 dropout 等训练专用随机行为；这本身不等于关闭梯度。\n    model.eval()\n    total = count = 0\n    for start in range(0, len(dataset), 4):\n        inputs = batch(dataset[start:start+4], pad_id)\n        # 因果语言模型使用 logits[:, :-1] 预测 labels[:, 1:]；统计真正参与损失的答案 token。\n        tokens = (inputs['labels'][:, 1:] != -100).sum().item()\n        # 模型 loss 是本批有效 token 的平均损失；乘回 token 数后累加，最后算全验证集平均。\n        # 这样避免不同批次答案长度不同时，简单平均批次 loss 带来的权重偏差。\n        total += model(**inputs).loss.float().item()*tokens\n        count += tokens\n    return total/count", "loc": "experiment.py:94-106"}, {"id": "prompt", "name": "prompt", "sig": "prompt(tokenizer, messages)", "start": 60, "end": 62, "kind": "util", "short": "渲染聊天模板", "role": "用模型自带聊天模板把消息渲染成文本，追加助手开始标记，并关闭思考模板以直接生成 JSON。训练（encode）与评测（evaluate）共用。", "io": "输入：tokenizer、messages<br>输出：str 提示文本<br>副作用：无", "where": "两条路径共用：训练路径里被 encode 调用生成前缀；评测路径里被 evaluate 调用生成输入。", "steps": [{"t": "渲染", "l": "L61-62", "d": "apply_chat_template(tokenize=False, add_generation_prompt=True, enable_thinking=False)；tokenize=False 返回字符串，后续由 encode 或 tokenizer 再编码。"}, {"t": "控制选项", "l": "L61-62", "d": "add_generation_prompt=True 追加助手开始标记；enable_thinking=False 关闭思考模板，避免输出里带推理段。"}], "pseudocode": "return tokenizer.apply_chat_template(messages, tokenize=False,\n                                        add_generation_prompt=True, enable_thinking=False)", "params": [["add_generation_prompt", "True", "追加助手开始标记"], ["enable_thinking", "False", "关闭思考模板，直接输出 JSON"], ["tokenize", "False", "返回字符串而非 token id"]], "tradeoffs": "用模型自带模板而不是手工拼 system/user，保证角色边界与特殊标记正确；代价是模板行为依赖模型与 transformers 版本。", "gotchas": ["enable_thinking 依赖 transformers 版本，老版本会报错。", "不同模型的模板差异很大，换模型要重新验证。"], "up": ["encode", "evaluate"], "down": [], "external": "tokenizer.apply_chat_template", "exc": "模板不支持 enable_thinking → 抛错（取决于 transformers 版本）。", "file": "experiment.py", "source": "def prompt(tokenizer, messages):\n    return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,\n                                          enable_thinking=False)", "loc": "experiment.py:60-62"}, {"id": "save_json", "name": "save_json", "sig": "save_json(path, value)", "start": 29, "end": 32, "kind": "util", "short": "写 UTF-8 JSON", "role": "把对象以可读中文 JSON 写入指定路径，自动创建父目录；ensure_ascii=False 保留中文，indent=2 方便人工检查。训练与评测的所有落盘都走它。", "io": "输入：path、value<br>输出：无<br>副作用：创建父目录、写文件", "where": "被 train 调用两次（training_config.json、summary.json）、被 evaluate 调用一次（结果 JSON），是统一的落盘出口。", "steps": [{"t": "规范化路径", "l": "L30", "d": "path = Path(path) 做规范化，同时接受 str 和 Path 两种入参。所有落盘都经过这一步，保证后续 .parent / .write_text 可用。"}, {"t": "建父目录", "l": "L31", "d": "path.parent.mkdir(parents=True, exist_ok=True) 自动创建父目录，且已存在不报错。这让调用方不必关心目录是否建过，适合 runs/<name>/ 这类多层级输出路径。"}, {"t": "写文件", "l": "L32", "d": "write_text(json.dumps(value, ensure_ascii=False, indent=2))，默认 UTF-8。"}], "pseudocode": "p = Path(path)\np.parent.mkdir(parents=True, exist_ok=True)\np.write_text(json.dumps(value, ensure_ascii=False, indent=2))", "params": [["ensure_ascii", "False", "保留中文，不转成 \\uXXXX"], ["indent", "2", "格式化缩进，便于人工检查"]], "tradeoffs": "统一出口，保证所有落盘 JSON 的编码与格式一致；代价是每次调用都重新建目录（幂等，开销可忽略）。", "gotchas": ["无写权限 → PermissionError。", "path 是目录时会抛 IsADirectoryError。"], "up": ["train", "evaluate"], "down": [], "external": "pathlib.Path、json.dumps", "exc": "无写权限 → PermissionError；路径是目录 → IsADirectoryError。", "file": "experiment.py", "source": "def save_json(path, value):\n    path = Path(path)\n    path.parent.mkdir(parents=True, exist_ok=True)\n    path.write_text(json.dumps(value, ensure_ascii=False, indent=2))", "loc": "experiment.py:29-32"}, {"id": "rate", "name": "rate", "sig": "rate(step)", "start": 142, "end": 143, "kind": "cb", "short": "学习率预热/衰减回调", "role": "LambdaLR 调度函数：前 10% 更新线性预热到基础学习率，之后线性衰减到 0；不是普通调用，而是作为回调注册给调度器。", "io": "输入：step（调度器步索引）<br>输出：float（基础学习率的倍数）<br>副作用：无（闭包读取 warmup / steps）", "where": "嵌套在 train 内部，只被 LambdaLR 回调（train → LambdaLR(rate)，间接调用）。主图里用虚线表示。", "steps": [{"t": "分段计算", "l": "L143", "d": "step < warmup 时返回 (step+1)/warmup，线性升到 1；否则返回 max(0, (steps-step)/max(1, steps-warmup))，线性降到 0。"}, {"t": "闭包依赖", "l": "L140-144", "d": "函数体读取 train 内定义的 warmup 与 steps，依赖闭包而不是参数传递。因此它只能在 train 作用域内注册给 LambdaLR，单独调用会 NameError。"}], "pseudocode": "if step < warmup:\n    return (step + 1) / warmup\nreturn max(0.0, (steps - step) / max(1, steps - warmup))", "params": [["warmup", "max(1, 10%×steps)", "预热步数"], ["steps", "per_epoch × epochs", "总更新次数"], ["step", "调度器步索引", "由 LambdaLR 传入"]], "tradeoffs": "LambdaLR 要求返回基础 lr 的倍数，因此函数不直接返回绝对值；warmup 用 max(1,...) 保证非零，避免小试跑时除零。", "gotchas": ["嵌套在 train 内部，依赖闭包变量 warmup / steps；单独调用会 NameError。", "step 从 0 开始，预热段用 (step+1)/warmup 避免第一步步长为 0。"], "up": ["train"], "down": [], "external": "无", "exc": "warmup 为 0 会除零，代码用 max(1,...) 防护。", "file": "experiment.py", "source": "    def rate(step):\n        return (step+1)/warmup if step < warmup else max(0.0, (steps-step)/max(1, steps-warmup))", "loc": "experiment.py:142-143"}], "edges": [{"s": "main", "t": "train", "l": "L305"}, {"s": "main", "t": "evaluate", "l": "L305"}, {"s": "train", "t": "load", "l": "L113"}, {"s": "train", "t": "encode", "l": "L127,128"}, {"s": "train", "t": "rows", "l": "L127,128"}, {"s": "train", "t": "validation_loss", "l": "L131,204"}, {"s": "train", "t": "save_json", "l": "L152,216"}, {"s": "train", "t": "batch", "l": "L175"}, {"s": "train", "t": "rate", "l": "L144", "dashed": true}, {"s": "validation_loss", "t": "batch", "l": "L99"}, {"s": "evaluate", "t": "load", "l": "L229"}, {"s": "evaluate", "t": "rows", "l": "L239"}, {"s": "evaluate", "t": "prompt", "l": "L251"}, {"s": "evaluate", "t": "save_json", "l": "L281"}, {"s": "encode", "t": "prompt", "l": "L68"}], "pos": {"main": [20, 259.0, 201, 54], "train": [331, 201.5, 124, 69], "evaluate": [331, 310.5, 108, 60], "load": [642, 24.0, 108, 54], "rows": [642, 118.0, 108, 54], "encode": [642, 212.0, 108, 54], "validation_loss": [642, 306.0, 139, 54], "save_json": [642, 400.0, 110, 54], "rate": [642, 494.0, 108, 54], "batch": [953, 212.0, 108, 54], "prompt": [953, 306.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 1093, 576.0], "viewbox_main": [-6, -2, 1093, 576], "default_module": ""};
+const DATA = {"title": "experiment.py — 函数调用关系与实现说明", "stats": {"functions": 11, "edges": 15, "call_sites": 19, "unreachable": 0}, "scope": "", "functions": [{"id": "main", "name": "main", "sig": "main()", "start": 285, "end": 305, "kind": "entry", "short": "命令行入口，分派 train / evaluate", "role": "命令行入口：解析 argv，按子命令分派到训练或独立评测。同一脚本靠 train / evaluate 子命令区分两种运行模式；两种模式共享同一套参数解析，但产物与副作用完全不同（训练写目录，评测写 JSON）。", "io": "输入：sys.argv（command、--model、--output、--adapter、--text、--epochs、--max-steps、--batch-size、--accumulation、--lr）<br>输出：无返回值<br>副作用：训练会创建目录并写多个文件；评测会写一个结果 JSON", "where": "位于程序最顶层，是唯一的入口。<b>--command<\/b> 决定走哪条分支：<code>train<\/code> 走训练路径（main → train → load/rows/encode/validation_loss/batch/save_json/rate），<code>evaluate<\/code> 走评测路径（main → evaluate → load/rows/prompt/save_json）。两条路径完全独立，不会同时执行。", "steps": [{"t": "构造解析器", "l": "L286", "d": "argparse.ArgumentParser()，不设 prog/subparser，command 直接作为位置参数。"}, {"t": "注册子命令", "l": "L287", "d": "parser.add_argument('command', choices=['train','evaluate'])；非法值由 argparse 拦截并打印用法后退出。"}, {"t": "注册公共参数", "l": "L289-291", "d": "--model 默认 /model（容器内只读挂载）；--output 必填，语义随命令变化：train 是新建训练目录，evaluate 是结果 JSON 文件路径。"}, {"t": "注册评测专用参数", "l": "L293-295", "d": "--adapter 指定 LoRA 目录，省略表示只评测基座；--text 提供单条问题，进入交互推理。后两个是评测专用参数，训练路径会忽略它们——两个模式共用一套参数表，靠命令分支区分用途。"}, {"t": "注册训练专用参数", "l": "L297-303", "d": "--epochs=3；--max-steps=0（0 表示按 epochs 完整训练，正数限制优化器更新次数）；--batch-size=4（评测时也是生成批大小）；--accumulation=2（梯度累积）；--lr=3e-4。"}, {"t": "解析与分派", "l": "L304-305", "d": "parse_args() 后，三元表达式 command=='train' 时调 train(args)，否则调 evaluate(args)。"}], "pseudocode": "args = parser.parse_args()\nif args.command == 'train':\n    train(args)\nelse:\n    evaluate(args)", "params": [["command", "train / evaluate", "位置参数，决定分派分支"], ["--model", "/model", "基座模型目录（容器内只读挂载）"], ["--output", "必填", "train：新建训练目录；evaluate：结果 JSON 路径"], ["--adapter", "None", "评测时挂载的 LoRA 适配器目录"], ["--text", "None", "提供单条问题，进入交互推理"], ["--epochs", "3", "训练轮数"], ["--max-steps", "0", ">0 时限制优化器更新次数，不会超过 epochs 的总步数"], ["--batch-size", "4", "训练小批大小；评测时也是生成批大小"], ["--accumulation", "2", "梯度累积组数，有效 batch ≈ batch_size × accumulation"], ["--lr", "3e-4", "AdamW 基础学习率"]], "tradeoffs": "用子命令而不是两个脚本：训练与评测共享同一份参数解析和模型加载约定，减少不一致；代价是 main 需要同时容纳两套参数，靠文档与默认值区分用途。评测默认只加载基座，指定 --adapter 才挂 LoRA，方便做基座 / 适配器对照。", "gotchas": ["--output 是必填项，漏写会直接退出（SystemExit 2）。", "交互模式（--text）不读 test 集，accuracy 为 null。", "train 与 evaluate 对 --output 的解释不同，传错会得到目录或文件。"], "up": [], "down": ["train", "evaluate"], "external": "argparse（ArgumentParser / add_argument / parse_args）、sys.argv", "exc": "参数缺失或非法时 argparse 抛 SystemExit(2)；分派本身不抛异常。", "file": "experiment.py", "source": "def main():\n    parser = argparse.ArgumentParser()\n    parser.add_argument('command', choices=['train', 'evaluate'])\n    # /model 是容器内基座模型的只读挂载路径，在其他环境运行时需显式修改。\n    parser.add_argument('--model', default='/model')\n    # train 时 output 是新建训练目录；evaluate 时 output 是结果 JSON 文件路径。\n    parser.add_argument('--output', required=True)\n    # 仅 evaluate 使用：适配器目录；省略表示只加载基座。\n    parser.add_argument('--adapter')\n    # 仅 evaluate 使用：提供单条问题以进入交互推理模式。\n    parser.add_argument('--text')\n    # 以下参数用于训练；batch-size 也控制评测时每批生成多少条。\n    parser.add_argument('--epochs', type=int, default=3)\n    # 0 表示按 epochs 完整训练；正数限制优化器更新次数，不会超过 epochs 的总步数。\n    parser.add_argument('--max-steps', type=int, default=0)\n    parser.add_argument('--batch-size', type=int, default=4)\n    # 累计多少个小批次再更新一次；有效 batch 约为 batch-size × accumulation。\n    parser.add_argument('--accumulation', type=int, default=2)\n    parser.add_argument('--lr', type=float, default=3e-4)\n    args = parser.parse_args()\n    train(args) if args.command == 'train' else evaluate(args)", "loc": "experiment.py:285-305"}, {"id": "train", "name": "train", "sig": "train(args)", "start": 109, "end": 224, "kind": "train", "short": "LoRA SFT 训练主流程", "role": "在单张 Ascend NPU 上把基座模型用 LoRA 做有监督微调：只对 assistant 答案算损失，用梯度累积撑起有效 batch，每轮在验证集上算 token 加权损失，只在验证损失改善时保存 adapter，最后断言权重确实落盘。本文件最长、最核心的函数（约 115 行）。", "io": "输入：args（output / model / epochs / max_steps / batch_size / accumulation / lr）<br>输出：output/adapter/（A/B 矩阵 + 分词器）、training_config.json、train_metrics.jsonl、summary.json<br>副作用：创建目录、写文件、占用 NPU 显存；无返回值", "where": "训练路径的主干：main → train 之后，train 依次调用 load（拿基座）、rows + encode（读数据）、validation_loss（算基线）、batch（组张量）、LambdaLR(rate)（注册调度）、save_json（落盘）。它几乎串起了所有工具函数，是理解整个训练流程的入口。", "steps": [{"t": "建立输出目录、加载基座", "l": "L110-115", "d": "mkdir(parents=True, exist_ok=False) 目录已存在直接抛错，强制“新实验用新目录”，防止覆盖旧结果。load(args.model) 统一拿 bf16 基座（内部 set_seed(42)、校验 NPU）。use_cache=False 关闭训练时无用的 KV cache。"}, {"t": "注入 LoRA、冻结基座", "l": "L121-125", "d": "LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, target_modules=['q_proj','v_proj'])；有效权重 W + (α/r)·B·A，缩放系数 = 16/8 = 2。28 层 × q/v 各一对 A/B → 56 对、112 个小矩阵。trainable 只收 requires_grad=True 的新增参数。"}, {"t": "编码数据 + 初始验证", "l": "L127-131", "d": "data = [encode(tokenizer, r) for r in rows('train')]；valid 同理。pad = pad_token_id。initial = validation_loss(...) 是训练前基线，此时 LoRA 分支为零，相当于基座表现。"}, {"t": "优化器 + 预热/衰减调度", "l": "L133-144", "d": "AdamW(lr, weight_decay=0.01) 解耦权重衰减。per_epoch = ceil(ceil(len(data)/bs)/accum)：默认 200/4=50 小批，累积 2 → 25 step/轮，3 轮 75 step。warmup = max(1, 10%×steps)；rate(step) 线性升到 1 再线性衰减到 0。"}, {"t": "每轮：打乱、切批、逐 microbatch 前向反向", "l": "L163-182", "d": "状态：best=initial、best_epoch=0、step=0、started=monotonic()、zero_grad(set_to_none=True)。每轮 random.Random(42+epoch).shuffle(data) 独立随机源可复现。model.train() 让 LoRA dropout 生效。组内每个 microbatch 前向，assert isfinite(loss)，(loss/len(group)).backward() 按组平均后累积。"}, {"t": "一组结束：裁剪 → 更新 → 记录", "l": "L184-202", "d": "clip_grad_norm_(trainable, 1.0) 裁到 1.0 并返回裁剪前范数；assert isfinite(norm) and norm > 0（NaN/Inf 或恰好 0 都视为异常）。step() / scheduler.step() / zero_grad。记录 event（loss / grad_norm / lr / elapsed）并追加 train_metrics.jsonl。step >= steps 时 break。"}, {"t": "每轮验证、保存与收尾", "l": "L204-224", "d": "current = validation_loss(...)。current < best 或 best_epoch == 0 时更新 best 并 save_pretrained(adapter) / tokenizer.save_pretrained（第一轮必存，之后只在改善时覆盖）。save_json(summary.json) 记录 initial/best/best_epoch/completed_steps/last_loss/elapsed/peak_allocated_gib。最后 assert adapter_model.safetensors 存在。"}], "pseudocode": "for epoch in 1..args.epochs:\n    random.Random(42+epoch).shuffle(data)\n    model.train()\n    for group in chunks(batches, args.accumulation):\n        for mb in group:\n            loss = model(**batch(mb, pad)).loss\n            assert torch.isfinite(loss).item()\n            (loss / len(group)).backward()\n        norm = clip_grad_norm_(trainable, 1.0)\n        optimizer.step(); scheduler.step(); optimizer.zero_grad(set_to_none=True)\n        step += 1\n        if step >= steps: break\n    current = validation_loss(model, valid, pad)\n    if current < best or best_epoch == 0:\n        model.save_pretrained(output/'adapter')\n    if step >= steps: break\nassert (output/'adapter'/'adapter_model.safetensors').is_file()", "params": [["r / lora_alpha", "8 / 16", "低秩维度 8；缩放系数 α/r = 2"], ["lora_dropout", "0.05", "只作用在 LoRA 分支上"], ["target_modules", "q_proj, v_proj", "只在这两个线性层旁挂低秩分支"], ["lr", "3e-4", "AdamW 基础学习率，LambdaLR 再乘倍率"], ["weight_decay", "0.01", "解耦权重衰减，抑制过拟合"], ["grad clip", "1.0", "按参数总范数裁剪，防梯度爆炸"], ["batch × accum", "4 × 2", "有效 batch = 8；200 条 → 25 step/轮"], ["max_seq_len", "256", "encode() 里 assert，超长直接报错不截断"]], "tradeoffs": "选权重口径取“最佳已训练轮次”，不是“基座 vs 各轮”统一选优；只存 A/B 适配器 + 分词器，不复制基座、不合并进原模型；基座 bf16、LoRA 参数 fp32；训练 loss 是“小批 token 平均再按组平均”，与验证集的“token 加权平均”不同。", "gotchas": ["训练日志 loss 不能直接和 validation_loss 比大小（口径不同）。", "每轮都完整跑验证集；max_steps 很小时验证次数看着比步数还多。", "一次性编码全部数据进内存；换大数据集需改流式。", "只存 adapter，不存优化器/调度器状态 → 不能精确续训。"], "up": ["main"], "down": ["load", "rows", "encode", "validation_loss", "batch", "save_json", "rate"], "external": "pathlib.Path、peft（get_peft_model / LoraConfig）、torch.optim（AdamW / LambdaLR）、math.ceil、random.Random、json.dumps、time.monotonic、torch.npu.max_memory_allocated", "exc": "输出目录已存在 → FileExistsError；loss 非有限 → AssertionError；梯度范数 0/非有限 → AssertionError。", "file": "experiment.py", "source": "def train(args):\n    output = Path(args.output)\n    # 输出目录必须不存在，防止重复运行覆盖已有训练成果；请为新实验指定新目录。\n    output.mkdir(parents=True, exist_ok=False)\n    model, tokenizer = load(args.model)\n    # 训练不需要自回归推理的 KV cache，关闭它以减少无用缓存。\n    model.config.use_cache = False\n    # PEFT 冻结基座并在目标层加入 LoRA：有效权重 W + (alpha/r)·B·A。\n    # r=8 决定低秩中间维度；alpha=16，所以缩放系数为 2；dropout=0.05 仅作用于 LoRA 分支。\n    # 本模型共 28 层，每层 q_proj、v_proj 各一对 A/B，总共 56 对、112 个小矩阵。\n    # q_proj 的 A=[8,1024]、B=[2048,8]；v_proj 的 A=[8,1024]、B=[1024,8]。\n    # PEFT 默认会将这里的可训练 LoRA 浮点参数提升为 FP32，基座保持 BF16。\n    model = get_peft_model(model, LoraConfig(task_type='CAUSAL_LM', r=8, lora_alpha=16,\n                           lora_dropout=0.05, target_modules=['q_proj', 'v_proj']))\n    model.print_trainable_parameters()\n    # 仅将 requires_grad=True 的参数交给优化器，本配置中就是新增的 LoRA 参数。\n    trainable = [p for p in model.parameters() if p.requires_grad]\n    # 训练集用于梯度更新；验证集只用于计算损失和选权重，训练过程不读取测试集。\n    data = [encode(tokenizer, r) for r in rows('train')]\n    valid = [encode(tokenizer, r) for r in rows('validation')]\n    pad = tokenizer.pad_token_id\n    # 先记录尚未训练时的验证损失，作为对照。LoRA 默认初始化使修正分支起初为零。\n    initial = validation_loss(model, valid, pad)\n    # AdamW 根据梯度及其历史统计更新参数；weight_decay 提供权重衰减。\n    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)\n    # 一次 step 指优化器更新一次，不是处理一个小批次。\n    # 本次 200 条 / batch=4 = 50 小批次；每累积 2 批更新一次，得到 25 step/轮。\n    per_epoch = math.ceil(math.ceil(len(data)/args.batch_size)/args.accumulation)\n    # 默认 3 轮共 75 step；max_steps 非零时用于限制更新次数，方便两步试跑。\n    steps = min(args.max_steps, per_epoch*args.epochs) if args.max_steps else per_epoch*args.epochs\n    # 前约 10% 的更新逐渐提高学习率；剩余更新线性衰减。小试跑至少预热 1 步。\n    warmup = max(1, int(steps*0.1))\n    # LambdaLR 要求返回基础学习率的倍数；step 是调度器的步索引。\n    def rate(step):\n        return (step+1)/warmup if step < warmup else max(0.0, (steps-step)/max(1, steps-warmup))\n    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, rate)\n    # 保存实际参数配置，方便复现实验；此处不保存优化器状态，因此不是断点续训检查点。\n    config = dict(vars(args))\n    config.update(train_examples=len(data), validation_examples=len(valid), optimizer_steps=steps,\n                  trainable_parameters=sum(p.numel() for p in trainable),\n                  total_parameters=sum(p.numel() for p in model.parameters()),\n                  dtype='bfloat16 base / float32 LoRA', device=DEVICE, seed=42,\n                  attention='eager', max_sequence_length=256, loss='assistant tokens only')\n    save_json(output / 'training_config.json', config)\n    print(json.dumps({'initial_validation_loss': initial, **config}, ensure_ascii=False), flush=True)\n    history = []\n    # 记录验证损失和最佳训练轮次；best_epoch=0 表示还没保存任何训练后的权重。\n    best = initial\n    best_epoch = 0\n    step = 0\n    # 计时从这里开始；不包含前面的模型加载、数据编码和初始验证。\n    started = time.monotonic()\n    # 清除参数梯度，设为 None 可以避免不必要的清零写入；首次更新前和每次更新后都要清理。\n    optimizer.zero_grad(set_to_none=True)\n    for epoch in range(1, args.epochs+1):\n        # 每轮以固定但不同的种子打乱训练样本，避免每轮都按相同顺序学习。\n        random.Random(42+epoch).shuffle(data)\n        # 验证函数会切换到 eval，所以每轮训练开始时要切回 train，使 LoRA dropout 生效。\n        model.train()\n        losses = []\n        batches = [data[i:i+args.batch_size] for i in range(0, len(data), args.batch_size)]\n        # 把小批次分组实现梯度累积：默认 2 个 batch=4 的小批次，对应有效 batch=8。\n        for start in range(0, len(batches), args.accumulation):\n            group = batches[start:start+args.accumulation]\n            for examples in group:\n                # 一次前向计算得到答案 token 的交叉熵损失，原始基座也参与计算，但不更新其权重。\n                loss = model(**batch(examples, pad)).loss\n                # 发现 NaN 或无穷损失立即停止，避免继续写出无效权重。\n                assert torch.isfinite(loss).item(), 'Non-finite loss'\n                # 按本组实际批次数平均损失，再累积梯度；可处理最后一组批次数不足的情况。\n                # 这里平均的是小批次的 token 平均损失，并非严格按整组答案 token 总数加权。\n                # backward 只计算/累积梯度，真正修改参数要等 optimizer.step。\n                (loss/len(group)).backward()\n                losses.append(loss.item())\n            # 在累积结束后将梯度总范数裁剪到 1.0；返回值 norm 是裁剪前的范数。\n            norm = torch.nn.utils.clip_grad_norm_(trainable, 1.0).item()\n            assert math.isfinite(norm) and norm > 0, 'Invalid or zero gradients'\n            # 每个累积组只更新一次 LoRA 参数。\n            optimizer.step()\n            # 更新调度器，设置下一次优化器更新所使用的学习率。\n            scheduler.step()\n            optimizer.zero_grad(set_to_none=True)\n            step += 1\n            # 记录该累积组的平均训练 loss；lr 是调度后的值，即下一步学习率。\n            event = {'step': step, 'epoch': epoch, 'loss': sum(losses[-len(group):])/len(group),\n                     'grad_norm': norm, 'lr': scheduler.get_last_lr()[0],\n                     'elapsed_seconds': round(time.monotonic()-started, 2)}\n            history.append(event)\n            print(json.dumps(event), flush=True)\n            # 每次更新追加一行指标，即使后续训练失败，也保留已经完成的步骤记录。\n            with (output/'train_metrics.jsonl').open('a') as stream:\n                stream.write(json.dumps(event)+'\\n')\n            if step >= steps:\n                break\n        # 每个 epoch（或达到 max_steps 后的部分 epoch）结束，都在验证集上评估。\n        current = validation_loss(model, valid, pad)\n        print(json.dumps({'epoch':epoch, 'validation_loss':current}), flush=True)\n        # 第一轮一定保存一份训练后适配器；之后只有验证损失改善才覆盖。\n        # 因此这里选择“最佳已训练轮次”，不是在基座与所有轮次之间统一选优。\n        if current < best or best_epoch == 0:\n            best, best_epoch = current, epoch\n            # 保存 A/B 适配器权重及其配置，不复制完整基座，也不将修正合并到原模型。\n            model.save_pretrained(output/'adapter', safe_serialization=True)\n            # 同时保存分词器与模板，使用适配器时仍需加载匹配的基座。\n            tokenizer.save_pretrained(output/'adapter')\n        # 保存训练摘要。peak_allocated_gib 是 PyTorch 跟踪的 NPU 已分配显存峰值，\n        # 不等于 npu-smi 显示的整卡占用；elapsed_seconds 包含本循环中的验证和保存。\n        save_json(output/'summary.json', {'initial_validation_loss':initial, 'best_validation_loss':best,\n                  'best_epoch':best_epoch, 'completed_steps':step,\n                  'last_training_loss':history[-1]['loss'],\n                  'elapsed_seconds':round(time.monotonic()-started, 2),\n                  'peak_allocated_gib':torch.npu.max_memory_allocated()/1024**3})\n        if step >= steps:\n            break\n    # 最终检查权重文件存在；独立 evaluate 进程还会实际重新加载，验证文件可用。\n    assert (output/'adapter'/'adapter_model.safetensors').is_file()", "loc": "experiment.py:109-224"}, {"id": "evaluate", "name": "evaluate", "sig": "evaluate(args)", "start": 228, "end": 282, "kind": "eval", "short": "加载权重并生成评测", "role": "加载基座或 LoRA 适配器，批量贪心生成回答，评测 JSON 合规率与分类准确率；同一函数还服务单条交互推理。评测与训练完全解耦，用独立进程重新加载权重，顺带验证保存的文件真实可用。", "io": "输入：args（model / adapter / output / text / batch_size）<br>输出：结果 JSON（accuracy、json_compliance、predictions）<br>副作用：写 args.output 文件、打印逐条预测", "where": "评测路径的主干：main → evaluate → load（拿基座或适配器）→ rows（读 test）→ prompt（渲染输入）→ save_json（写结果）。", "steps": [{"t": "加载模型、可选挂适配器", "l": "L229-236", "d": "load(args.model) 先拿基座；args.adapter 存在时 PeftModel.from_pretrained(..., is_trainable=False) 挂载；eval() 关 dropout；use_cache=True 加速自回归生成。"}, {"t": "准备测试数据", "l": "L238-244", "d": "padding_side='left'（解码器批量生成要求，保证最后位置是有效 token）；test = rows('test')；--text 时用 prepare_data.SYSTEM 构造单条交互样本，标准答案置为 '{}'。"}, {"t": "分批渲染输入", "l": "L248-252", "d": "按 batch_size 分组，用 prompt() 渲染每条的 messages[:-1]（只给 system/user 与助手开始标记，绝不把标准答案作为输入），再 tokenizer 加 padding。"}, {"t": "贪心生成", "l": "L254-255", "d": "generate(max_new_tokens=32, do_sample=False) 每步取最高概率 token；pad/eos token 显式传入避免警告。"}, {"t": "切前缀解码", "l": "L257-258", "d": "generate 的返回包含输入前缀，按填充后的输入宽度 inputs['input_ids'].shape[1] 切掉，只解码新生成部分。切错会连提示一起解码，导致输出里混入 system/user 文本，后续 JSON 解析必然失败。"}, {"t": "解析与校验", "l": "L259-271", "d": "json.loads 严格解析；valid = 是 dict 且键恰为 {category} 且属于四类；解析失败则 valid=False。expected 只在生成后用于评分，不参与生成。"}, {"t": "汇总与落盘", "l": "L275-282", "d": "accuracy（交互模式为 None）、json_compliance、count；save_json(args.output, result)；打印去掉 predictions 的摘要。"}], "pseudocode": "model = load(args.model)\nif args.adapter:\n    model = PeftModel.from_pretrained(model, args.adapter)\nmodel.eval(); model.config.use_cache = True\ntokenizer.padding_side = 'left'\nfor group in chunks(test, batch_size):\n    inputs = tokenizer([prompt(r) for r in group], padding=True)\n    out = model.generate(**inputs, max_new_tokens=32, do_sample=False)\n    texts = tokenizer.batch_decode(out[:, inputs.shape[1]:], skip_special_tokens=True)\n    ... json.loads + 格式校验 ...\nresult = {accuracy, json_compliance, predictions}\nsave_json(args.output, result)", "params": [["batch_size", "4", "每批生成条数"], ["max_new_tokens", "32", "单条回答上限"], ["do_sample", "False", "贪心解码，不随机采样"], ["padding_side", "left", "解码器批量生成要求"], ["CATEGORIES", "四种", "退款 / 物流 / 产品咨询 / 其他"], ["enable_thinking", "False", "关闭思考模板，直接输出 JSON"]], "tradeoffs": "评测与训练完全解耦：独立进程重新加载权重，验证文件真实可用；严格解析完整回答，不剥离 Markdown，以便真实衡量格式遵守率；交互模式复用同一函数，只是把 test 换成单条样本。", "gotchas": ["JSON 解析失败只记 valid=False，不会中断评测。", "交互模式没有标准答案，accuracy 写成 null。", "prepare_data 是项目内另一文件，缺它会 ImportError。", "生成内容可能含 Markdown 包裹，严格解析会判为不合规——这是刻意的。"], "up": ["main"], "down": ["load", "rows", "prompt", "save_json"], "external": "peft.PeftModel、prepare_data.SYSTEM、json.loads / dumps、time.monotonic", "exc": "JSON 解析失败 → valid=False；交互模式无标准答案 → accuracy=None；--adapter 路径无效 → from_pretrained 抛错。", "file": "experiment.py", "source": "def evaluate(args):\n    model, tokenizer = load(args.model)\n    # 不指定 adapter 就评测基座；指定后，在相同基座上挂载保存的 LoRA，推理时不训练。\n    if args.adapter:\n        model = PeftModel.from_pretrained(model, args.adapter, is_trainable=False)\n    # 切换为评估模式，关闭 dropout 等训练专用随机行为；这本身不等于关闭梯度。\n    model.eval()\n    # 自回归生成时启用 KV cache，复用已生成前缀的键值，避免每个新 token 都重复算前缀。\n    model.config.use_cache = True\n    # 解码器模型做批量生成时左侧填充，让每条提示的最后一个位置都是有效 token。\n    tokenizer.padding_side = 'left'\n    test = rows('test')\n    # 交互模式用用户问题替换测试集；空对象仅为复用样本结构，没有人工标准类别。\n    if args.text:\n        from prepare_data import SYSTEM\n        test = [{'id':'interactive', 'messages':[{'role':'system','content':SYSTEM},\n                 {'role':'user','content':args.text}, {'role':'assistant','content':'{}'}]}]\n    predictions = []\n    # 计时从这里开始；不包含前面的模型加载、数据编码和初始验证。\n    started = time.monotonic()\n    for start in range(0, len(test), args.batch_size):\n        group = test[start:start+args.batch_size]\n        # 只传入 system/user 及助手开始提示，绝不把标准答案作为生成输入。\n        inputs = tokenizer([prompt(tokenizer, r['messages'][:-1]) for r in group],\n                           return_tensors='pt', padding=True).to(DEVICE)\n        # 贪心解码：每步选最高概率 token，不随机采样；最多生成 32 个新 token。\n        generated = model.generate(**inputs, max_new_tokens=32, do_sample=False,\n                  pad_token_id=tokenizer.pad_token_id, eos_token_id=tokenizer.eos_token_id)\n        # generate 的返回包含输入前缀；按填充后的输入宽度切掉前缀，只解码新生成的回答。\n        texts = tokenizer.batch_decode(generated[:, inputs['input_ids'].shape[1]:], skip_special_tokens=True)\n        for row, text in zip(group, texts):\n            # 严格解析完整回答，不剥离 Markdown 或额外解释，以便真实衡量 JSON 格式遵守情况。\n            try:\n                parsed = json.loads(text.strip())\n                # 合规要求：必须为对象、只有 category 字段、且类别属于固定四类。\n                valid = isinstance(parsed, dict) and set(parsed) == {'category'} and parsed['category'] in CATEGORIES\n            except (ValueError, TypeError):\n                parsed, valid = {}, False\n            # 标准答案只在生成完成后用于评分；交互模式的标准类别为 None。\n            expected = json.loads(row['messages'][-1]['content']).get('category')\n            pred = {'id':row['id'], 'input':row['messages'][1]['content'], 'expected':expected,\n                    'output':text, 'json_valid':valid,\n                    'correct':(valid and parsed['category'] == expected) if expected is not None else None}\n            predictions.append(pred)\n            print(json.dumps(pred, ensure_ascii=False), flush=True)\n    # 准确率要求格式合规且类别正确；JSON 合规率只看格式与取值范围。\n    # 交互模式没有标准答案，所以 accuracy 为 None（写成 JSON 后显示 null）。\n    result = {'model':args.model, 'adapter':args.adapter, 'split':'test' if not args.text else 'interactive',\n              'count':len(predictions),\n              'accuracy':None if args.text else sum(r['correct'] for r in predictions)/len(predictions),\n              'json_compliance':sum(r['json_valid'] for r in predictions)/len(predictions),\n              'generation':{'do_sample':False, 'max_new_tokens':32, 'enable_thinking':False},\n              'elapsed_seconds':round(time.monotonic()-started, 2), 'predictions':predictions}\n    save_json(args.output, result)\n    print(json.dumps({k:v for k,v in result.items() if k != 'predictions'}, ensure_ascii=False), flush=True)", "loc": "experiment.py:228-282"}, {"id": "load", "name": "load", "sig": "load(model_path)", "start": 40, "end": 56, "kind": "util", "short": "加载分词器与基座模型", "role": "固定随机种子、校验 NPU 可用，以 BF16 从本地目录加载基座模型和分词器；训练、基座评测、适配器评测都从这里开始，保证三处入口的设备、精度、种子一致。", "io": "输入：model_path（本地模型目录）<br>输出：(model, tokenizer)<br>副作用：设置全局随机种子与 NPU 设备", "where": "被 train 与 evaluate 共同调用，是所有路径的“第 0 步”。它不做任何训练，只负责把模型与环境准备好。", "steps": [{"t": "固定种子", "l": "L42", "d": "set_seed(42) 覆盖 Python / NumPy / PyTorch，尽量提高可复现性（不保证跨环境逐位一致）。"}, {"t": "校验设备", "l": "L44-45", "d": "assert torch.npu.is_available()，失败直接报错，避免静默改用 CPU；set_device('npu:0') 固定第 0 张卡。"}, {"t": "加载分词器", "l": "L47-49", "d": "local_files_only=True 禁止联网；pad_token 借用 eos_token，后续靠 attention_mask 与 labels 遮罩区分真实结束符与填充。"}, {"t": "加载模型", "l": "L52-53", "d": "torch_dtype=bfloat16 降存储与计算成本（不是 4-bit 量化）；attn_implementation='eager' 用常规注意力实现，便于昇腾环境运行。"}, {"t": "搬到 NPU", "l": "L55", "d": "model.to(DEVICE) 把模型搬到 NPU。之后所有输入张量也必须放到同一设备，否则前向会报设备不一致；DEVICE 是模块级常量 'npu:0'，训练与评测共用。"}], "pseudocode": "set_seed(42)\nassert torch.npu.is_available()\ntorch.npu.set_device('npu:0')\ntokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)\ntokenizer.pad_token = tokenizer.eos_token\nmodel = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.bfloat16,\n                                               attn_implementation='eager', local_files_only=True)\nmodel.to('npu:0')\nreturn model, tokenizer", "params": [["model_path", "/model", "本地模型目录，禁止联网下载"], ["torch_dtype", "bfloat16", "基座精度；LoRA 参数由 PEFT 提升为 fp32"], ["attn_implementation", "eager", "常规注意力实现，便于昇腾运行"], ["local_files_only", "True", "只用本地文件，避免意外联网"]], "tradeoffs": "统一走 load() 而不是各函数自行 from_pretrained，保证三处入口的设备、精度、种子一致；代价是 load 不感知调用方差异。", "gotchas": ["NPU 不可用会 AssertionError，不会回退 CPU。", "pad_token=eos_token 是借用，必须靠 mask 区分。", "模型目录缺失或命名不匹配 → OSError。"], "up": ["train", "evaluate"], "down": [], "external": "transformers（set_seed / AutoTokenizer / AutoModelForCausalLM）、torch.npu（is_available / set_device）", "exc": "NPU 不可用 → AssertionError；模型目录缺失 → OSError；local_files_only 禁止联网。", "file": "experiment.py", "source": "def load(model_path):\n    # 固定 Python / NumPy / PyTorch 等随机种子，尽量提高可复现性；不保证跨环境逐位一致。\n    set_seed(42)\n    # 设备不可用就报错，避免意外改用 CPU 继续执行。\n    assert torch.npu.is_available(), 'Ascend NPU unavailable'\n    torch.npu.set_device(DEVICE)\n    # 只使用指定目录中的模型文件，禁止自动联网下载。分词器把文本映射为 token ID。\n    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)\n    # 借用结束符作为填充值；后面必须通过 attention_mask 和 labels 遮罩区分真实结束符与填充。\n    tokenizer.pad_token = tokenizer.eos_token\n    # BF16 加载基座，降低存储和计算成本；这是浮点精度设置，不是 4-bit 量化。\n    # eager 使用常规注意力实现，便于这次小模型实验在昇腾环境运行。\n    model = AutoModelForCausalLM.from_pretrained(\n        model_path, torch_dtype=torch.bfloat16, attn_implementation='eager', local_files_only=True)\n    # 把模型放到 NPU；输入张量也必须放到同一设备。\n    model.to(DEVICE)\n    return model, tokenizer", "loc": "experiment.py:40-56"}, {"id": "rows", "name": "rows", "sig": "rows(split)", "start": 36, "end": 37, "kind": "util", "short": "读取 JSONL 数据", "role": "读取 data/<split>.jsonl，逐行 JSON 解析为样本字典列表；每行是一条完整对话样本（含 id 与 messages）。路径相对脚本所在目录，换工作目录也能找到数据。", "io": "输入：split（train / validation / test）<br>输出：list[dict]，每条含 id 与 messages<br>副作用：读磁盘", "where": "被 train（读 train / validation）与 evaluate（读 test）调用，是数据流的起点：rows → encode → batch → 模型。", "steps": [{"t": "拼路径", "l": "L37", "d": "ROOT / 'data' / f'{split}.jsonl'；ROOT = Path(__file__).resolve().parent，不依赖当前工作目录。"}, {"t": "读全文", "l": "L37", "d": "read_text() 一次读入整个文件，splitlines() 按行切分；JSONL 每行是一条完整样本。空行也会被切出来，后面 json.loads 会因此抛错——数据文件不应有尾部空行。"}, {"t": "逐行解析", "l": "L37", "d": "逐行 json.loads 组装成列表返回。没有 try/except：任何一行格式错误都会让整个读取失败，这是刻意的“快速失败”，避免带着坏数据继续训练。"}], "pseudocode": "text = (ROOT / 'data' / f'{split}.jsonl').read_text()\nreturn [json.loads(line) for line in text.splitlines()]", "params": [["split", "train / validation / test", "对应 data/<split>.jsonl"]], "tradeoffs": "一次读入全部行（200 条量级），简单直接；大数据集需改流式 / IterableDataset。用 ROOT 而不是 cwd，保证从任意目录启动都能找到数据。", "gotchas": ["文件不存在 → FileNotFoundError。", "空行或非法 JSON → JSONDecodeError。", "数据量变大后一次读入会占内存。"], "up": ["train", "evaluate"], "down": [], "external": "pathlib.Path.read_text、json.loads", "exc": "文件不存在 → FileNotFoundError；非法 JSON → JSONDecodeError。", "file": "experiment.py", "source": "def rows(split):\n    return [json.loads(line) for line in (ROOT / 'data' / f'{split}.jsonl').read_text().splitlines()]", "loc": "experiment.py:36-37"}, {"id": "encode", "name": "encode", "sig": "encode(tokenizer, row)", "start": 65, "end": 76, "kind": "util", "short": "构造只对答案计损的样本", "role": "把一条完整对话变成监督训练样本：前缀不参与损失，仅答案 token 参与，答案末尾补 eos 让模型学会停止。这是 answer-only SFT 的核心实现。", "io": "输入：tokenizer、row（messages）<br>输出：{'input_ids', 'labels'}<br>副作用：无（纯函数）", "where": "训练路径的数据加工步骤：rows 读原始 JSONL → encode 转成监督样本 → batch 拼成张量。评测路径不走 encode（评测无需算损失）。", "steps": [{"t": "取消息", "l": "L66", "d": "取出 messages，最后一条是标准 assistant 回答。约定是“最后一轮即监督目标”，如果数据里有多轮 assistant 回复，只有最后一条会被学习。"}, {"t": "编码前缀", "l": "L68", "d": "prompt(messages[:-1]) 渲染成“等待助手回答”的提示，再 encode(add_special_tokens=False)；模板已含特殊标记。"}, {"t": "编码答案", "l": "L70", "d": "messages[-1]['content'] + tokenizer.eos_token 一起编码，让模型同时学会何时结束。"}, {"t": "长度断言", "l": "L72", "d": "prefix+answer ≤ 256 直接 assert，超长报错而不是截断。截断会悄悄丢掉答案尾部，让模型学到不完整的输出，而这种错误在训练 loss 上几乎看不出来。"}, {"t": "构造 labels", "l": "L76", "d": "labels = [-100]*len(prefix) + answer；-100 表示该位置不计损失，模型内部做 next-token shift，调用方无需手工左移。"}], "pseudocode": "prefix = encode(prompt(messages[:-1]))\nanswer = encode(messages[-1].content + eos)\nassert len(prefix) + len(answer) <= 256\nreturn {input_ids: prefix + answer, labels: [-100]*len(prefix) + answer}", "params": [["max_seq_len", "256", "硬上限，超出直接 assert 报错"], ["-100", "忽略标记", "labels 中不计损失的占位值"], ["eos", "追加", "让模型学会结束回答"]], "tradeoffs": "只对答案算损失（answer-only），而不是整段对话；这是本实验的核心设计，决定模型只学“怎么答”，不学“怎么复述提示”。前缀仍参与上下文计算。", "gotchas": ["超长序列会 AssertionError，而不是截断。", "prompt 里 add_generation_prompt=True 会加助手开始标记。", "labels 长度必须与 input_ids 一致。"], "up": ["train"], "down": ["prompt"], "external": "tokenizer.encode、tokenizer.eos_token", "exc": "超长序列 → AssertionError。", "file": "experiment.py", "source": "def encode(tokenizer, row):\n    messages = row['messages']\n    # 去掉最后的标准答案，把其余消息转成“等待助手回答”的前缀；模板已有特殊标记。\n    prefix = tokenizer.encode(prompt(tokenizer, messages[:-1]), add_special_tokens=False)\n    # 答案末尾加 eos，让模型同时学会何时结束回答。\n    answer = tokenizer.encode(messages[-1]['content'] + tokenizer.eos_token, add_special_tokens=False)\n    # 本实验序列上限为 256 token；超长直接报错，避免静默截断答案导致错误监督。\n    assert len(prefix) + len(answer) <= 256, 'Increase documented sequence limit; never truncate answers'\n    # input_ids 是完整输入；labels 中 -100 表示忽略该位置的损失。\n    # 模型内部会进行 next-token 对齐（shift），调用方无需手工将 labels 左移。\n    # 提示仍参与上下文计算，只是不要求模型学习复述提示。\n    return {'input_ids': prefix+answer, 'labels': [-100]*len(prefix)+answer}", "loc": "experiment.py:65-76"}, {"id": "batch", "name": "batch", "sig": "batch(examples, pad_id)", "start": 79, "end": 90, "kind": "util", "short": "右填充为批量张量", "role": "把不同长度的样本右侧补齐，组成 [batch_size, seq_len] 的三张张量：input_ids、labels、attention_mask，并直接推到 NPU。", "io": "输入：examples（encode 输出列表）、pad_id<br>输出：三个张量，位于 DEVICE<br>副作用：无", "where": "训练与验证共用的张量组装步骤：encode 产出变长样本 → batch 补齐成批 → 模型前向。", "steps": [{"t": "定长", "l": "L81", "d": "取本批最长序列，再向上对齐到 8 的倍数。对齐是为了让张量尺寸规整、减少显存碎片；按批内最长而不是全局最长，避免短样本被过度填充。"}, {"t": "三分支填充", "l": "L86-89", "d": "input_ids 用 pad_id；labels 用 -100（填充不计损失）；attention_mask 真实 token 为 1、填充为 0。"}, {"t": "建张量", "l": "L86-90", "d": "torch.tensor(..., device=DEVICE) 一次构造并推到 NPU，避免先建在 CPU 再搬运带来的额外拷贝；这也是 batch 函数直接依赖 DEVICE 全局常量的原因。"}], "pseudocode": "length = ceil(max(len(e.input_ids)) / 8) * 8\nreturn {k: tensor([fill(e, k) for e in examples], device=DEVICE)\n        for k in ['input_ids', 'labels', 'attention_mask']}", "params": [["pad_id", "eos_id", "input_ids 的填充值"], ["-100", "忽略标记", "labels 的填充值，不能是 pad_id"], ["对齐倍数", "8", "长度向上取整到 8 的倍数"]], "tradeoffs": "attention_mask 与模型内部因果遮罩作用不同：前者防看填充，后者防看未来 token；两者结合才能正确训练。", "gotchas": ["examples 为空时 max() 抛错。", "labels 填充必须是 -100，否则填充位置会算损失。", "batch 是 eager 构造张量，大 batch 会有瞬间内存峰值。"], "up": ["train", "validation_loss"], "down": [], "external": "math.ceil、torch.tensor", "exc": "examples 为空 → ValueError（max() of empty sequence）。", "file": "experiment.py", "source": "def batch(examples, pad_id):\n    # 取本批次最长序列，再向上对齐到 8 的倍数；减少填充并保持规整尺寸。\n    length = math.ceil(max(len(e['input_ids']) for e in examples)/8)*8\n    # 下面的三分支分别处理：\n    # input_ids：用 pad_id 补齐；labels：用 -100 补齐，填充不计入损失；\n    # attention_mask：真实 token 为 1，填充为 0，防止注意力使用填充内容。\n    # 这里的 attention_mask 与模型内部防止看到未来 token 的因果遮罩作用不同。\n    return {key: torch.tensor([\n        (e['input_ids']+[pad_id]*(length-len(e['input_ids']))) if key == 'input_ids'\n        else (e['labels']+[-100]*(length-len(e['labels']))) if key == 'labels'\n        else ([1]*len(e['input_ids'])+[0]*(length-len(e['input_ids'])))\n        for e in examples], device=DEVICE) for key in ['input_ids', 'labels', 'attention_mask']}", "loc": "experiment.py:79-90"}, {"id": "validation_loss", "name": "validation_loss", "sig": "validation_loss(model, dataset, pad_id)", "start": 94, "end": 106, "kind": "util", "short": "验证集加权损失", "role": "在验证集上分批前向，按有效答案 token 数加权求平均损失；用于选最佳训练轮次，也是初始化基线（initial）的来源。", "io": "输入：model、dataset、pad_id<br>输出：float 平均损失<br>副作用：把 model 切到 eval 模式", "where": "被 train 调用两次：训练前算 initial 基线，每轮结束算 current 决定是否保存。是“选最佳权重”的判据。", "steps": [{"t": "评估模式", "l": "L92-96", "d": "@torch.inference_mode() 禁用梯度记录；model.eval() 关 dropout 等训练专用行为。"}, {"t": "分批前向", "l": "L98-104", "d": "每 4 条一批调用 batch；tokens = (labels[:,1:] != -100).sum() 统计真正参与损失的答案 token。"}, {"t": "加权累加", "l": "L104-105", "d": "total += loss × tokens；count += tokens，按 token 数加权而不是按批平均。这样长短答案在验证集里的权重才正确；代价是返回值与训练日志里的 loss 口径不同，不能直接比较。"}, {"t": "返回", "l": "L106", "d": "返回 total / count，即全验证集按答案 token 加权的平均损失。这个值被 train 用来决定是否保存 adapter；dataset 为空时 count 为 0 会除零。"}], "pseudocode": "model.eval()\nfor start in range(0, len(dataset), 4):\n    inputs = batch(dataset[start:start+4], pad_id)\n    tokens = (inputs.labels[:,1:] != -100).sum()\n    total += model(**inputs).loss * tokens\n    count += tokens\nreturn total / count", "params": [["batch", "4", "验证批大小"], ["加权方式", "按答案 token 数", "而非简单批次平均"], ["inference_mode", "装饰器", "禁用梯度，降低显存与计算"]], "tradeoffs": "按 token 加权而不是按批平均，避免答案长短不同导致权重偏差；这正是训练 loss 与验证 loss 不可直接比较的原因。", "gotchas": ["dataset 为空会除零。", "inference_mode 下不能 backward。", "函数会把 model 切到 eval，调用方需自行切回 train。"], "up": ["train"], "down": ["batch"], "external": "model.eval()、model(**inputs)、torch.inference_mode", "exc": "dataset 为空 → ZeroDivisionError。", "file": "experiment.py", "source": "def validation_loss(model, dataset, pad_id):\n    # 切换为评估模式，关闭 dropout 等训练专用随机行为；这本身不等于关闭梯度。\n    model.eval()\n    total = count = 0\n    for start in range(0, len(dataset), 4):\n        inputs = batch(dataset[start:start+4], pad_id)\n        # 因果语言模型使用 logits[:, :-1] 预测 labels[:, 1:]；统计真正参与损失的答案 token。\n        tokens = (inputs['labels'][:, 1:] != -100).sum().item()\n        # 模型 loss 是本批有效 token 的平均损失；乘回 token 数后累加，最后算全验证集平均。\n        # 这样避免不同批次答案长度不同时，简单平均批次 loss 带来的权重偏差。\n        total += model(**inputs).loss.float().item()*tokens\n        count += tokens\n    return total/count", "loc": "experiment.py:94-106"}, {"id": "prompt", "name": "prompt", "sig": "prompt(tokenizer, messages)", "start": 60, "end": 62, "kind": "util", "short": "渲染聊天模板", "role": "用模型自带聊天模板把消息渲染成文本，追加助手开始标记，并关闭思考模板以直接生成 JSON。训练（encode）与评测（evaluate）共用。", "io": "输入：tokenizer、messages<br>输出：str 提示文本<br>副作用：无", "where": "两条路径共用：训练路径里被 encode 调用生成前缀；评测路径里被 evaluate 调用生成输入。", "steps": [{"t": "渲染", "l": "L61-62", "d": "apply_chat_template(tokenize=False, add_generation_prompt=True, enable_thinking=False)；tokenize=False 返回字符串，后续由 encode 或 tokenizer 再编码。"}, {"t": "控制选项", "l": "L61-62", "d": "add_generation_prompt=True 追加助手开始标记；enable_thinking=False 关闭思考模板，避免输出里带推理段。"}], "pseudocode": "return tokenizer.apply_chat_template(messages, tokenize=False,\n                                        add_generation_prompt=True, enable_thinking=False)", "params": [["add_generation_prompt", "True", "追加助手开始标记"], ["enable_thinking", "False", "关闭思考模板，直接输出 JSON"], ["tokenize", "False", "返回字符串而非 token id"]], "tradeoffs": "用模型自带模板而不是手工拼 system/user，保证角色边界与特殊标记正确；代价是模板行为依赖模型与 transformers 版本。", "gotchas": ["enable_thinking 依赖 transformers 版本，老版本会报错。", "不同模型的模板差异很大，换模型要重新验证。"], "up": ["encode", "evaluate"], "down": [], "external": "tokenizer.apply_chat_template", "exc": "模板不支持 enable_thinking → 抛错（取决于 transformers 版本）。", "file": "experiment.py", "source": "def prompt(tokenizer, messages):\n    return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,\n                                          enable_thinking=False)", "loc": "experiment.py:60-62"}, {"id": "save_json", "name": "save_json", "sig": "save_json(path, value)", "start": 29, "end": 32, "kind": "util", "short": "写 UTF-8 JSON", "role": "把对象以可读中文 JSON 写入指定路径，自动创建父目录；ensure_ascii=False 保留中文，indent=2 方便人工检查。训练与评测的所有落盘都走它。", "io": "输入：path、value<br>输出：无<br>副作用：创建父目录、写文件", "where": "被 train 调用两次（training_config.json、summary.json）、被 evaluate 调用一次（结果 JSON），是统一的落盘出口。", "steps": [{"t": "规范化路径", "l": "L30", "d": "path = Path(path) 做规范化，同时接受 str 和 Path 两种入参。所有落盘都经过这一步，保证后续 .parent / .write_text 可用。"}, {"t": "建父目录", "l": "L31", "d": "path.parent.mkdir(parents=True, exist_ok=True) 自动创建父目录，且已存在不报错。这让调用方不必关心目录是否建过，适合 runs/<name>/ 这类多层级输出路径。"}, {"t": "写文件", "l": "L32", "d": "write_text(json.dumps(value, ensure_ascii=False, indent=2))，默认 UTF-8。"}], "pseudocode": "p = Path(path)\np.parent.mkdir(parents=True, exist_ok=True)\np.write_text(json.dumps(value, ensure_ascii=False, indent=2))", "params": [["ensure_ascii", "False", "保留中文，不转成 \\uXXXX"], ["indent", "2", "格式化缩进，便于人工检查"]], "tradeoffs": "统一出口，保证所有落盘 JSON 的编码与格式一致；代价是每次调用都重新建目录（幂等，开销可忽略）。", "gotchas": ["无写权限 → PermissionError。", "path 是目录时会抛 IsADirectoryError。"], "up": ["train", "evaluate"], "down": [], "external": "pathlib.Path、json.dumps", "exc": "无写权限 → PermissionError；路径是目录 → IsADirectoryError。", "file": "experiment.py", "source": "def save_json(path, value):\n    path = Path(path)\n    path.parent.mkdir(parents=True, exist_ok=True)\n    path.write_text(json.dumps(value, ensure_ascii=False, indent=2))", "loc": "experiment.py:29-32"}, {"id": "rate", "name": "rate", "sig": "rate(step)", "start": 142, "end": 143, "kind": "cb", "short": "学习率预热/衰减回调", "role": "LambdaLR 调度函数：前 10% 更新线性预热到基础学习率，之后线性衰减到 0；不是普通调用，而是作为回调注册给调度器。", "io": "输入：step（调度器步索引）<br>输出：float（基础学习率的倍数）<br>副作用：无（闭包读取 warmup / steps）", "where": "嵌套在 train 内部，只被 LambdaLR 回调（train → LambdaLR(rate)，间接调用）。主图里用虚线表示。", "steps": [{"t": "分段计算", "l": "L143", "d": "step < warmup 时返回 (step+1)/warmup，线性升到 1；否则返回 max(0, (steps-step)/max(1, steps-warmup))，线性降到 0。"}, {"t": "闭包依赖", "l": "L140-144", "d": "函数体读取 train 内定义的 warmup 与 steps，依赖闭包而不是参数传递。因此它只能在 train 作用域内注册给 LambdaLR，单独调用会 NameError。"}], "pseudocode": "if step < warmup:\n    return (step + 1) / warmup\nreturn max(0.0, (steps - step) / max(1, steps - warmup))", "params": [["warmup", "max(1, 10%×steps)", "预热步数"], ["steps", "per_epoch × epochs", "总更新次数"], ["step", "调度器步索引", "由 LambdaLR 传入"]], "tradeoffs": "LambdaLR 要求返回基础 lr 的倍数，因此函数不直接返回绝对值；warmup 用 max(1,...) 保证非零，避免小试跑时除零。", "gotchas": ["嵌套在 train 内部，依赖闭包变量 warmup / steps；单独调用会 NameError。", "step 从 0 开始，预热段用 (step+1)/warmup 避免第一步步长为 0。"], "up": ["train"], "down": [], "external": "无", "exc": "warmup 为 0 会除零，代码用 max(1,...) 防护。", "file": "experiment.py", "source": "    def rate(step):\n        return (step+1)/warmup if step < warmup else max(0.0, (steps-step)/max(1, steps-warmup))", "loc": "experiment.py:142-143"}], "edges": [{"s": "main", "t": "train", "l": "L305"}, {"s": "main", "t": "evaluate", "l": "L305"}, {"s": "train", "t": "load", "l": "L113"}, {"s": "train", "t": "encode", "l": "L127,128"}, {"s": "train", "t": "rows", "l": "L127,128"}, {"s": "train", "t": "validation_loss", "l": "L131,204"}, {"s": "train", "t": "save_json", "l": "L152,216"}, {"s": "train", "t": "batch", "l": "L175"}, {"s": "train", "t": "rate", "l": "L144", "dashed": true}, {"s": "validation_loss", "t": "batch", "l": "L99"}, {"s": "evaluate", "t": "load", "l": "L229"}, {"s": "evaluate", "t": "rows", "l": "L239"}, {"s": "evaluate", "t": "prompt", "l": "L251"}, {"s": "evaluate", "t": "save_json", "l": "L281"}, {"s": "encode", "t": "prompt", "l": "L68"}], "pos": {"main": [20, 259.0, 201, 54], "train": [331, 201.5, 124, 69], "evaluate": [331, 310.5, 108, 60], "load": [642, 24.0, 108, 54], "rows": [642, 118.0, 108, 54], "encode": [642, 212.0, 108, 54], "validation_loss": [642, 306.0, 139, 54], "save_json": [642, 400.0, 110, 54], "rate": [642, 494.0, 108, 54], "batch": [953, 212.0, 108, 54], "prompt": [953, 306.0, 108, 54]}, "dir": "h", "viewbox": [-6, -2.0, 1093, 576.0], "viewbox_main": [-6, -2, 1093, 576], "default_module": "", "levels": {"main": 0, "train": 1, "evaluate": 1, "load": 2, "rows": 2, "encode": 2, "batch": 3, "validation_loss": 2, "prompt": 3, "save_json": 2, "rate": 2}, "view": "3d"};
 const VB0 = DATA.viewbox;
 const FUNCS = Object.fromEntries(DATA.functions.map(f => [f.id, f]));
-const STYLE = {
-  entry:{fill:"#dae8fc",stroke:"#6c8ebf"}, train:{fill:"#d5e8d4",stroke:"#82b366"},
-  eval:{fill:"#fff2cc",stroke:"#d6b656"},  util:{fill:"#f5f5f5",stroke:"#9aa5b1"},
-  cb:{fill:"#f8cecc",stroke:"#b85450"}
-};
+const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
+const STYLE = Object.fromEntries(KIND_ORDER.map(kind => [
+  kind, {fill:`var(--${kind}-fill)`, stroke:`var(--${kind}-stroke)`},
+]));
 const svg = document.getElementById("graph");
+/* Embedded by render_html.py. Both graph views use the same functions and call edges. */
+function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
+  const ctx = canvas.getContext?.("2d");
+  if (!ctx) return null;
+
+  const picker = document.getElementById("space-picker");
+  const focusButton = document.getElementById("space-focus");
+  const status = document.getElementById("space-status");
+  const tiers = Array.from({length: Math.max(...Object.values(data.levels)) + 1}, () => []);
+  const nodes = new Map();
+  for (const fn of data.functions) {
+    const node = {fn, level: data.levels[fn.id], position: []};
+    nodes.set(fn.id, node);
+    tiers[node.level].push(node);
+  }
+
+  const halfHeight = (tiers.length - 1) * 54;
+  // Keep node spacing in world coordinates as busy tiers grow.
+  const stepX = 42, stepZ = 38;
+  const planes = tiers.map((tier, level) => {
+    const cols = Math.ceil(Math.sqrt(tier.length * 1.6));
+    const rows = Math.ceil(tier.length / cols);
+    const y = halfHeight - level * 108;
+    tier.forEach((node, index) => {
+      const row = Math.floor(index / cols);
+      const members = Math.min(cols, tier.length - row * cols);
+      node.position = [(index % cols - (members - 1) / 2) * stepX, y, (row - (rows - 1) / 2) * stepZ];
+    });
+    return {x: Math.max(80, cols * stepX / 2), y, z: Math.max(56, rows * stepZ / 2)};
+  });
+  const outerX = Math.max(...planes.map(plane => plane.x)) + 52;
+  const outerZ = Math.max(...planes.map(plane => plane.z)) + 24;
+
+  const edges = data.edges.map(edge => {
+    const source = nodes.get(edge.s);
+    const target = nodes.get(edge.t);
+    const a = source.position;
+    const d = target.position;
+    const jump = Math.abs(source.level - target.level) > 1;
+    const loop = source === target;
+    const sameTier = source.level === target.level;
+    let b, c;
+    if (loop) {
+      b = [a[0] - 45, a[1] + 39, a[2] + 44];
+      c = [a[0] + 45, a[1] + 39, a[2] + 44];
+    } else if (jump) {
+      const outside = a[0] + d[0] > 0 ? outerX : -outerX;
+      b = [outside, a[1], a[2]];
+      c = [outside, d[1], d[2]];
+    } else {
+      // Opposite directions on a tier bend to opposite sides.
+      const offset = sameTier ? (a[0] < d[0] || (a[0] === d[0] && a[2] < d[2]) ? 27 : -27) : 0;
+      b = [a[0], a[1] + (d[1] - a[1]) * .45 + offset, a[2]];
+      c = [d[0], d[1] + (a[1] - d[1]) * .45 + offset, d[2]];
+    }
+    const path = Array.from({length: 13}, (_, index) => {
+      const t = index / 12;
+      const s = 1 - t;
+      return a.map((v, axis) => s ** 3 * v + 3 * s * s * t * b[axis] +
+        3 * s * t * t * c[axis] + t ** 3 * d[axis]);
+    });
+    return {edge, jump, path};
+  });
+
+  let id = selected;
+  let hovered = null;
+  let focus = false;
+  const initialYaw = -.42, initialPitch = .24;
+  let yaw = initialYaw, pitch = initialPitch, zoom = 1, panX = 0, panY = 0;
+  let width = 0, height = 0, frame = 0, drag = null;
+  let visible = new Set(), permitted = [], hitNodes = [], hitEdges = [], hitLabels = [];
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+  function readColors() {
+    const style = getComputedStyle(canvas);
+    return Object.fromEntries([
+      "ink", "muted", "border", "graph-bg", "route", "crossing", "selection", "selection-text",
+      "selection-ring", "neighbor-bg", "neighbor-ink", "neighbor-border",
+    ].map(name => [name, style.getPropertyValue("--" + name).trim()]));
+  }
+  let colors = readColors();
+
+  function projector() {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const radius = Math.hypot(outerX, halfHeight + 42, outerZ);
+    const camera = radius * 3;
+    function transform([x,y,z]) {
+      const rx = x * cy + z * sy, rz = -x * sy + z * cy;
+      const ry = y * cp - rz * sp, depth = y * sp + rz * cp;
+      const perspective = camera / (camera - depth);
+      return [rx * perspective, -ry * perspective, depth];
+    }
+    const corners = [];
+    for (const x of [-outerX, outerX]) {
+      for (const y of [-halfHeight - 36, halfHeight + 36]) {
+        for (const z of [-outerZ, outerZ]) corners.push(transform([x, y, z]));
+      }
+    }
+    const extentX = Math.max(...corners.map(p => Math.abs(p[0])));
+    const extentY = Math.max(...corners.map(p => Math.abs(p[1])));
+    const scale = Math.min(width * .47 / extentX, height * .46 / extentY) * zoom;
+    return point => {
+      const [x,y,z] = transform(point);
+      return [width / 2 + panX + x * scale, height / 2 + panY + y * scale, z];
+    };
+  }
+
+  function trace(points) {
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+  }
+
+  function drawTiers(project) {
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const {x,y,z} of planes) {
+      trace([[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z],[-x,y,-z]].map(project));
+      for (const u of [-x / 2, 0, x / 2]) trace([[u,y,-z],[u,y,z]].map(project));
+      trace([[-x,y,0],[x,y,0]].map(project));
+    }
+    ctx.stroke();
+  }
+
+  function dot([x,y], radius, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function intersects(box, boxes) {
+    return boxes.some(other => box.x + box.w + 2 > other.x && box.x < other.x + other.w + 2 &&
+      box.y + box.h + 2 > other.y && box.y < other.y + other.h + 2);
+  }
+
+  function label(text, [x,y], color, boxes) {
+    if (x < 0 || x > width || y < 0 || y > height) return;
+    const w = ctx.measureText(text).width + 12;
+    const left = clamp(x + 8, 2, Math.max(2, width - w - 2));
+    const box = {x: left, y: clamp(y - 23, 2, height - 21), w, h: 19};
+    // Prefer the other side of the node if the first position is taken.
+    if (intersects(box, boxes)) box.y = clamp(y + 7, 2, height - 21);
+    if (intersects(box, boxes)) return;
+    boxes.push(box);
+    ctx.fillStyle = colors["graph-bg"];
+    ctx.fillRect(left, box.y, w, box.h);
+    ctx.fillStyle = color;
+    ctx.fillText(text, left + 6, box.y + 13);
+  }
+
+  const selectionFont = "600 15px system-ui, sans-serif";
+  const selectionHoverFont = "700 15px system-ui, sans-serif";
+  const neighborFont = "500 13px system-ui, sans-serif";
+  const neighborHoverFont = "700 13px system-ui, sans-serif";
+
+  function fitName(text, maxTextWidth) {
+    if (ctx.measureText(text).width <= maxTextWidth) return text;
+    // The picker retains the full function name.
+    const chars = Array.from(text);
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (ctx.measureText(chars.slice(0, mid).join("") + "…").width <= maxTextWidth) lo = mid;
+      else hi = mid - 1;
+    }
+    return chars.slice(0, lo).join("") + "…";
+  }
+
+  function labelNeighbor(key, [x,y], boxes) {
+    if (x < 0 || x > width || y < 0 || y > height || width < 40 || height < 26) return;
+    // Reserve the bold width so hovering over a label cannot move its hit area.
+    ctx.font = neighborHoverFont;
+    const text = fitName(nodes.get(key).fn.name, width - 22);
+    const w = Math.ceil(ctx.measureText(text).width) + 16;
+    const h = 24;
+    const middle = clamp(y - h / 2, 2, height - h - 2);
+    const centered = clamp(x - w / 2, 2, width - w - 2);
+    const possibilities = [
+      {x: x + 11, y: middle, w, h},
+      {x: x - 11 - w, y: middle, w, h},
+      {x: centered, y: y - h - 10, w, h},
+      {x: centered, y: y + 10, w, h},
+    ];
+    const box = possibilities.find(b => b.x >= 2 && b.y >= 2 && b.x + w <= width - 2 &&
+      b.y + h <= height - 2 && !intersects(b, boxes));
+    if (!box) return;
+    boxes.push(box);
+    hitLabels.push({...box, key});
+    const anchor = [clamp(x, box.x, box.x + w), clamp(y, box.y, box.y + h)];
+    ctx.beginPath();
+    trace([[x,y], anchor]);
+    ctx.strokeStyle = colors["neighbor-border"];
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, w, h, 5);
+    ctx.fillStyle = colors["neighbor-bg"];
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = colors["neighbor-ink"];
+    ctx.font = key === hovered ? neighborHoverFont : neighborFont;
+    ctx.fillText(text, box.x + 8, box.y + 17);
+  }
+
+  function placeSelection(text, [x,y]) {
+    if (x < 0 || x > width || y < 0 || y > height) return null;
+    ctx.font = selectionHoverFont;
+    const maxTextWidth = width - 30;
+    if (maxTextWidth < 12 || height < 34) return null;
+    text = fitName(text, maxTextWidth);
+    const w = Math.ceil(ctx.measureText(text).width) + 22;
+    const h = 30;
+    const left = clamp(x - w / 2, 3, width - w - 3);
+    const top = clamp(y >= h + 16 ? y - h - 13 : y + 13, 2, height - h - 2);
+    return {text, x: left, y: top, w, h};
+  }
+
+  function drawSelection([x,y], tag) {
+    dot([x,y], 10, colors["selection-ring"]);
+    dot([x,y], 7, colors.selection);
+    if (!tag) return;
+    const anchorX = clamp(x, tag.x + 6, tag.x + tag.w - 6);
+    const anchorY = tag.y < y ? tag.y + tag.h : tag.y;
+    ctx.beginPath();
+    trace([[x,y], [anchorX,anchorY]]);
+    ctx.strokeStyle = colors.selection;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(tag.x, tag.y, tag.w, tag.h, 6);
+    ctx.fillStyle = colors.selection;
+    ctx.fill();
+    ctx.font = id === hovered ? selectionHoverFont : selectionFont;
+    ctx.fillStyle = colors["selection-text"];
+    ctx.fillText(tag.text, tag.x + 11, tag.y + 20);
+  }
+
+  function draw() {
+    frame = 0;
+    if (canvas.hidden || !width || !height) return;
+    ctx.clearRect(0, 0, width, height);
+    const project = projector();
+    drawTiers(project);
+    const active = permitted.filter(({edge}) => edge.s === id || edge.t === id);
+    const neighbors = new Set([id]);
+    for (const {edge} of active) {
+      neighbors.add(edge.s);
+      neighbors.add(edge.t);
+    }
+    const activeEdges = new Set(active);
+    hitEdges = [];
+    hitLabels = [];
+    if (!focus) {
+      ctx.strokeStyle = colors.muted;
+      ctx.lineWidth = .8;
+      ctx.globalAlpha = id ? .15 : .35;
+      for (const item of permitted) {
+        if (activeEdges.has(item)) continue;
+        const points = item.path.map(project);
+        ctx.setLineDash(item.edge.dashed ? [3, 4] : []);
+        ctx.beginPath();
+        trace(points);
+        ctx.stroke();
+        hitEdges.push({item, points});
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    const projected = Array.from(visible, key => ({key, point: project(nodes.get(key).position)}))
+      .sort((a,b) => a.point[2] - b.point[2]);
+    for (const {key, point} of projected) {
+      if (neighbors.has(key)) continue;
+      ctx.globalAlpha = focus ? .22 : .65;
+      dot(point, 2.4, colors.muted);
+    }
+    ctx.globalAlpha = 1;
+    for (const item of active) {
+      const points = item.path.map(project);
+      const last = points.at(-1), before = points.at(-2);
+      const angle = Math.atan2(last[1] - before[1], last[0] - before[0]);
+      const gap = item.edge.t === id ? 12 : 8;
+      const tip = [last[0] - gap * Math.cos(angle), last[1] - gap * Math.sin(angle)];
+      ctx.setLineDash(item.jump || item.edge.dashed ? [5, 4] : []);
+      ctx.strokeStyle = item.jump ? colors.crossing : colors.route;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      let end = points.length - 1;
+      while (end > 1 && Math.hypot(points[end - 1][0] - last[0], points[end - 1][1] - last[1]) < gap) end--;
+      trace([...points.slice(0, end), tip]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      trace([
+        [tip[0] - 7 * Math.cos(angle - .52), tip[1] - 7 * Math.sin(angle - .52)],
+        tip,
+        [tip[0] - 7 * Math.cos(angle + .52), tip[1] - 7 * Math.sin(angle + .52)],
+      ]);
+      ctx.stroke();
+      hitEdges.push({item, points});
+    }
+    for (const {key, point} of projected) {
+      if (key !== id && neighbors.has(key)) {
+        dot(point, 7, colors["graph-bg"]);
+        dot(point, 5, colors.route);
+      }
+    }
+    const current = projected.find(point => point.key === id);
+    const tag = current && placeSelection(nodes.get(id).fn.name, current.point);
+    const boxes = tag ? [tag] : [];
+    for (const {key, point} of projected) {
+      if (key !== id && neighbors.has(key)) labelNeighbor(key, point, boxes);
+    }
+    for (const {key, point} of projected) {
+      if (!id && (visible.size <= 20 || key === hovered)) {
+        ctx.font = key === hovered ? "700 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
+        label(nodes.get(key).fn.name, point, colors.ink, boxes);
+      }
+    }
+    if (!id && zoom >= 1.8 && visible.size > 20) {
+      ctx.font = "12px system-ui, sans-serif";
+      for (const {key, point} of projected) {
+        if (boxes.length >= 24) break;
+        if (key !== hovered) label(nodes.get(key).fn.name, point, colors.muted, boxes);
+      }
+    }
+    if (current) drawSelection(current.point, tag);
+    hitNodes = projected;
+  }
+
+  function schedule() {
+    if (!frame && !canvas.hidden) frame = requestAnimationFrame(draw);
+  }
+
+  function resize() {
+    if (canvas.hidden) return;
+    const box = canvas.getBoundingClientRect();
+    width = box.width;
+    height = box.height;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    schedule();
+  }
+
+  function updateStatus() {
+    const name = id ? nodes.get(id).fn.name : "未选中函数";
+    const incident = id ? permitted.filter(({edge}) => edge.s === id || edge.t === id) : [];
+    const summary = visible.size + " 个函数 · " + tiers.length + " 层 · " + permitted.length + " 条调用";
+    status.textContent = summary + " ｜ " + name + " · " + incident.length + " 条相关调用，" +
+      incident.filter(item => item.jump).length + " 条跨层 ｜ 拖动旋转 · 滚轮缩放 · Shift + 拖动平移";
+  }
+
+  function updateSelection() {
+    picker.value = visible.has(id) ? id : "";
+    focusButton.disabled = !visible.has(id);
+    focusButton.setAttribute("aria-pressed", String(focus));
+    focusButton.textContent = focus ? "显示全量连线" : "仅看选中函数";
+    updateStatus();
+    schedule();
+  }
+
+  function refresh() {
+    visible = new Set(data.functions.filter(matches).map(fn => fn.id));
+    permitted = edges.filter(({edge}) => visible.has(edge.s) && visible.has(edge.t));
+    picker.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = visible.size ? "定位函数…" : "没有匹配函数";
+    picker.appendChild(placeholder);
+    for (const fn of data.functions) {
+      if (!visible.has(fn.id)) continue;
+      const option = document.createElement("option");
+      option.value = fn.id;
+      option.textContent = fn.name + " · 第 " + (data.levels[fn.id] + 1) + " 层";
+      picker.appendChild(option);
+    }
+    if (!visible.has(id)) focus = false;
+    updateSelection();
+    resize();
+  }
+
+  function nearestEdge(x, y) {
+    let nearest = null, best = 6;
+    for (const {item, points} of hitEdges) {
+      for (let i = 1; i < points.length; i++) {
+        const [ax,ay] = points[i - 1], [bx,by] = points[i];
+        const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+        const t = length ? clamp(((x - ax) * dx + (y - ay) * dy) / length, 0, 1) : 0;
+        const distance = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+        if (distance <= best) { best = distance; nearest = item; }
+      }
+    }
+    return nearest;
+  }
+
+  function canvasPoint(event) {
+    const box = canvas.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  }
+
+  function labelAt(x, y) {
+    return hitLabels.find(box => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h);
+  }
+
+  function functionAt(x, y) {
+    const hitLabel = labelAt(x, y);
+    if (hitLabel) return hitLabel.key;
+    let nearest = null, distance = 11 * 11;
+    for (let i = hitNodes.length - 1; i >= 0; i--) {
+      const {key, point} = hitNodes[i];
+      const candidate = (x - point[0]) ** 2 + (y - point[1]) ** 2;
+      if (candidate < distance) {
+        nearest = key;
+        distance = candidate;
+      }
+    }
+    return nearest;
+  }
+
+  function setHovered(key) {
+    if (hovered === key) return;
+    hovered = key;
+    canvas.classList.toggle("node-hit", key !== null);
+    schedule();
+  }
+
+  function pick(event) {
+    const [x,y] = canvasPoint(event);
+    const key = functionAt(x, y);
+    if (key !== null) {
+      onSelect(key);
+      return;
+    }
+    const item = nearestEdge(x, y);
+    if (item) {
+      const {s,t,l} = item.edge;
+      status.textContent = nodes.get(s).fn.name + " → " + nodes.get(t).fn.name + (l ? " · " + l : "");
+    } else {
+      focus = false;
+      id = null;
+      updateSelection();
+    }
+  }
+
+  picker.addEventListener("change", () => { if (picker.value) onSelect(picker.value); });
+  focusButton.addEventListener("click", () => {
+    focus = !focus;
+    updateSelection();
+  });
+  for (const [key, direction] of [["space-left", -1], ["space-right", 1]]) {
+    document.getElementById(key).addEventListener("click", () => { yaw += direction * .35; schedule(); });
+  }
+  document.getElementById("space-reset").addEventListener("click", () => {
+    yaw = initialYaw;
+    pitch = initialPitch;
+    zoom = 1;
+    panX = panY = 0;
+    schedule();
+  });
+  canvas.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    const nextZoom = clamp(zoom * Math.exp(clamp(-ev.deltaY, -160, 160) * .0025), .6, 8);
+    const factor = nextZoom / zoom;
+    const bounds = canvas.getBoundingClientRect();
+    const x = ev.clientX - bounds.left - width / 2;
+    const y = ev.clientY - bounds.top - height / 2;
+    panX = x + (panX - x) * factor;
+    panY = y + (panY - y) * factor;
+    zoom = nextZoom;
+    schedule();
+  }, {passive:false});
+  canvas.addEventListener("pointerdown", ev => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    drag = {id:ev.pointerId, x:ev.clientX, y:ev.clientY, distance:0};
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener("pointermove", ev => {
+    if (!drag) {
+      setHovered(functionAt(...canvasPoint(ev)));
+      return;
+    }
+    if (drag.id !== ev.pointerId) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    drag.x = ev.clientX;
+    drag.y = ev.clientY;
+    drag.distance += Math.hypot(dx, dy);
+    if (drag.distance < 4) return;
+    setHovered(null);
+    canvas.classList.add("panning");
+    if (ev.shiftKey) {
+      panX += dx;
+      panY += dy;
+    } else {
+      yaw += dx * .012;
+      pitch = clamp(pitch + dy * .009, -1.15, 1.15);
+    }
+    schedule();
+  });
+  canvas.addEventListener("pointerleave", () => setHovered(null));
+  function finish(ev) {
+    if (!drag || drag.id !== ev.pointerId) return;
+    const clicked = drag.distance < 4 && ev.type === "pointerup";
+    drag = null;
+    canvas.classList.remove("panning");
+    if (clicked) pick(ev);
+  }
+  for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(event, finish);
+  new ResizeObserver(resize).observe(canvas);
+
+  return {
+    refresh,
+    recolor() {
+      colors = readColors();
+      schedule();
+    },
+    select(next) {
+      id = next;
+      if (!id) focus = false;
+      updateSelection();
+    },
+  };
+}
+
 const NS = "http://www.w3.org/2000/svg";
 const byId = {};
 let selected = null;
 let dimMode = false;   /* keep the selected node dimmed even after the pointer leaves */
 let hiddenMods = new Set();
 let applyModuleFilter = null;
+let space = null;
+let opened2d = false;
+let query = "";
 const VB_MAIN = DATA.viewbox_main || VB0;
 let vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]};
 
@@ -176,12 +753,15 @@ function el(tag, attrs, parent){
   return e;
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function matchesSearch(f){
+  return (f.name + " " + f.short + " " + f.role).toLowerCase().includes(query);
+}
 
 function build(){
   const defs = el("defs", {}, svg);
   const marker = el("marker", {id:"arrow", viewBox:"0 0 10 10", refX:"9", refY:"5",
     markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"}, defs);
-  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"#8c99a8"}, marker);
+  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"var(--edge)"}, marker);
 
   /* spread edge anchors along node edges, otherwise all edges of a fan-out node
      leave from the same point and collapse into one thick bundle */
@@ -283,7 +863,7 @@ function codeBlock(f){
 }
 function chipList(arr){
   return (arr && arr.length) ? arr.map(x => `<a data-goto="${esc(x)}">${esc(x)}</a>`).join("")
-                             : "<span style='color:#94a3b8'>—</span>";
+                             : "<span style='color:var(--muted)'>—</span>";
 }
 
 function parseRanges(l){
@@ -395,18 +975,18 @@ function renderMini(f){
   const stOf = id => (FUNCS[id] && STYLE[FUNCS[id].kind]) || STYLE.util;
   const labelOf = id => esc(((FUNCS[id] && FUNCS[id].name) || id)).slice(0, 20);
   let h = '<defs><marker id="mArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">' +
-          '<path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa7b4"/></marker></defs>';
+          '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge)"/></marker></defs>';
   const edge = (x1, y1, x2, y2) => {
     const dx = Math.max(20, Math.abs(x2 - x1) * 0.35);
     h += `<path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" ` +
-         `stroke="#9aa7b4" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
+         `stroke="var(--edge)" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
   };
   L.forEach(n => edge(n.x + NW, n.y + NH / 2, xC, midY));
   R.forEach(n => edge(xC + NW, midY, n.x, n.y + NH / 2));
 
   const box = (x, y, st, label, id, isCur) => {
-    const fill = isCur ? "#2f6f9f" : st.fill;
-    const stroke = isCur ? "#1d4e73" : st.stroke;
+    const fill = isCur ? "var(--selection)" : st.fill;
+    const stroke = isCur ? "var(--accent)" : st.stroke;
     return `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
       `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${fill}" stroke="${stroke}" ` +
       `stroke-width="${isCur ? 2.4 : 1.3}"/>` +
@@ -428,6 +1008,7 @@ function renderMini(f){
 function select(id){
   if (selected && byId[selected]) byId[selected].classList.remove("selected");
   selected = id;
+  if (space) space.select(id);
   const panel = document.getElementById("panel");
   const sp = document.getElementById("splitter");
   if (!id) {
@@ -495,6 +1076,7 @@ svg.addEventListener("wheel", ev => {
 let pan = null;
 const graphwrap = document.getElementById("graphwrap");
 graphwrap.addEventListener("mousedown", ev => {
+  if (svg.hasAttribute("hidden") || ev.button !== 0) return;
   if (ev.target.closest(".node") || ev.target.closest(".zoomctl")) return;
   pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}, moved:false};
   graphwrap.classList.add("panning");
@@ -505,6 +1087,7 @@ window.addEventListener("mousemove", ev => {
   // 1px of mouse must move the drawing 1px: divide by the real scale
   if (Math.abs(ev.clientX - pan.x) + Math.abs(ev.clientY - pan.y) > 3) pan.moved = true;
   const sc = Math.min(r.width / pan.vb.w, r.height / pan.vb.h);
+  if (!(sc > 0)) return;
   vb.x = pan.vb.x - (ev.clientX - pan.x) / sc;
   vb.y = pan.vb.y - (ev.clientY - pan.y) / sc;
   applyVB();
@@ -532,6 +1115,31 @@ document.querySelectorAll(".zoomctl button").forEach(b => {
 const splitter = document.getElementById("splitter");
 const panel = document.getElementById("panel");
 const root = document.documentElement;
+const themeButton = document.getElementById("theme-switch");
+const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
+let themePreference;
+try {
+  const savedTheme = localStorage.getItem("cgw-theme");
+  if (savedTheme === "dark" || savedTheme === "light") themePreference = savedTheme;
+} catch (e) {}
+
+function updateTheme(){
+  const theme = themePreference || (systemDark?.matches ? "dark" : "light");
+  root.setAttribute("data-theme", theme);
+  const next = theme === "dark" ? "浅色模式" : "深色模式";
+  themeButton.textContent = next;
+  themeButton.setAttribute("aria-label", "切换到" + next);
+  space?.recolor();
+}
+
+themeButton.addEventListener("click", () => {
+  themePreference = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  try { localStorage.setItem("cgw-theme", themePreference); } catch (e) {}
+  updateTheme();
+});
+systemDark?.addEventListener?.("change", updateTheme);
+updateTheme();
+
 try {
   const saved = localStorage.getItem("cgw-panelw");
   if (saved) root.style.setProperty("--panel-w", saved + "px");
@@ -559,11 +1167,11 @@ window.addEventListener("mouseup", () => {
 
 /* ---------- search / keys ---------- */
 document.getElementById("search").addEventListener("input", ev => {
-  const q = ev.target.value.trim().toLowerCase();
-  if (!q) { highlight(null); return; }
+  query = ev.target.value.trim().toLowerCase();
+  if (space) space.refresh();
+  if (!query) { highlight(null); return; }
   DATA.functions.forEach(f => {
-    const hit = (f.name + " " + f.short + " " + f.role).toLowerCase().includes(q);
-    if (byId[f.id]) byId[f.id].classList.toggle("dim", !hit);
+    if (byId[f.id]) byId[f.id].classList.toggle("dim", !matchesSearch(f));
   });
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") select(null); });
@@ -579,16 +1187,9 @@ document.getElementById("stats").innerHTML =
 
 build();
 const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
-if (firstFn) select(firstFn.id);
-/* large projects open on the entry module only */
-if (DATA.default_module && typeof applyModuleFilter === "function") {
-  MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
-  applyModuleFilter();
-}
 
 /* legend: only the kinds actually used, neutral names */
 const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
-const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
 const usedKinds = new Set(DATA.functions.map(f => f.kind));
 document.getElementById("legendItems").innerHTML = KIND_ORDER
   .filter(k => usedKinds.has(k))
@@ -621,6 +1222,7 @@ if (MODS.length > 1) {
       if (b.dataset.mod === "__all") b.classList.toggle("off", hiddenMods.size === MODS.length);
       else b.classList.toggle("off", hiddenMods.has(b.dataset.mod));
     });
+    if (space) space.refresh();
   };
   bar.addEventListener("click", ev => {
     const b = ev.target.closest(".mbtn");
@@ -633,6 +1235,50 @@ if (MODS.length > 1) {
     applyModuleFilter();
   });
 }
+
+function setView(view){
+  const is3d = view === "3d";
+  const canvas = document.getElementById("graph-3d");
+  canvas.hidden = !is3d;
+  // SVG elements do not reflect the HTML hidden property.
+  svg.toggleAttribute("hidden", is3d);
+  document.getElementById("space-controls").hidden = !is3d;
+  document.getElementById("space-status").hidden = !is3d;
+  document.getElementById("legend-2d").hidden = is3d;
+  document.getElementById("zoom-2d").hidden = is3d;
+  document.getElementById("view-2d").setAttribute("aria-pressed", String(!is3d));
+  document.getElementById("view-3d").setAttribute("aria-pressed", String(is3d));
+  if (is3d && pan) {
+    pan = null;
+    graphwrap.classList.remove("panning");
+  }
+  if (is3d && !space) {
+    space = createCallGraph3D({
+      canvas, data: DATA, selected: selected || firstFn.id, onSelect: select,
+      matches: f => !hiddenMods.has(f.module) && matchesSearch(f),
+    });
+    if (!space) {
+      document.getElementById("view-3d").disabled = true;
+      setView("2d");
+      return;
+    }
+  }
+  if (is3d) space.refresh();
+  else if (!opened2d) {
+    opened2d = true;
+    if (!selected) select(firstFn.id);
+  }
+}
+
+document.getElementById("view-2d").addEventListener("click", () => setView("2d"));
+document.getElementById("view-3d").addEventListener("click", () => setView("3d"));
+if (DATA.view === "2d") {
+  if (DATA.default_module && applyModuleFilter) {
+    MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
+    applyModuleFilter();
+  }
+}
+setView(DATA.view);
 </script>
 </body>
 </html>

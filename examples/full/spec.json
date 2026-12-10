@@ -1,6 +1,7 @@
 {
   "title": "experiment.py — 函数调用关系与实现说明",
   "source_file": "experiment.py",
+  "view": "3d",
   "stats": {
     "functions": 11,
     "edges": 15,

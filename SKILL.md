@@ -132,13 +132,13 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 - **跳转可见性**：如果目标函数属于被模块筛选隐藏的模块，自动恢复该模块；但**不要自动平移视口**——点击节点或跳转上下游时，保持用户当前的视图位置不动（自动居中会打断阅读），节点在视口外时由用户自己拖拽/缩放查看。
 - 每个字段块用 `<details>` 折叠，默认展开职责、位置、IO、步骤、上下游。
 - **图与抽屉之间有可拖动的分隔条**：左右拖动调整抽屉宽度，宽度写入 `localStorage` 记忆；抽屉独立滚动，不挤压图区。
-- **图支持缩放与平移**：滚轮以鼠标为中心缩放、空白处拖动平移、"适应窗口"按钮复位。层数多/图很大时靠它浏览，不要指望一屏放下。
+- **视图操作**：二维拖动空白平移，「主干」和「全图」调整范围。三维拖动旋转，Shift + 拖动平移，「适应窗口」复位。两个视图都支持滚轮以鼠标为中心缩放。
 - **默认视图必须可读**：大图默认打开三维全量概览，显示分层和节点分布，优先标注选中函数及其邻居。二维大图可以从入口模块开始查看，使用「全图」恢复完整范围。
 - **平移必须 1:1 跟手**：`preserveAspectRatio=meet` 会按比例缩放并居中，平移/缩放的换算必须用真实缩放比 `min(元素宽/vb.w, 元素高/vb.h)`，不能用元素尺寸直接除 viewBox——否则宽高比不匹配时鼠标拖 80px、图只动 17px。
-- 顶部搜索框按名称 / 作用过滤并变暗不匹配节点。
+- 顶部搜索框按名称和说明筛选；二维淡化不匹配节点，三维隐藏不匹配节点。
 - **模块筛选**：模块数 > 1 时，视图下方提供模块筛选。点击隐藏或恢复整个模块的节点与相关边，二维和三维共用筛选状态。
-- **光标规范**：图区用默认箭头（不要 `grab` 手形——浅色指针主题下它是白手，压在白底上看不见，还会让人误以为能拖却拖不动）；节点用 `pointer`；分隔条用 `col-resize` 且要有常驻可见的指示线。拖动平移靠图例文字 + 图区边框变色反馈。
-- 图区背景不要纯白，用极淡灰（如 `#fbfcfe`），让浅色指针也能显出轮廓。
+- **节点交互**：三维选中后只标注当前函数和直接上下游；点击相连函数名切换选中并打开抽屉。悬停节点时加粗其可见标签，光标用 `pointer`，空白用抓手。二维空白用默认箭头，分隔条用 `col-resize`。
+- **主题**：默认跟随系统，可在顶部手动切换浅色和黑色系深色；浏览器支持本地存储时记住选择。深色用灰白文字，蓝、橙用于区分调用关系。
 - 输出为**单文件、零依赖**的 HTML：无 CDN、无外部字体、离线可开、可直接发给别人。
 
 ## 九、规模分档
@@ -162,7 +162,7 @@ description: 把源代码整理成单文件交互式 HTML 调用图文档：从�
 python scripts/render_html.py spec.json out.html
 ```
 
-- `spec.json` 字段见 `examples/full/spec.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选 `layout`、`dir` 与 `viewbox`。
+- `spec.json` 字段见 `examples/full/spec.json`：`title`、`source_file`、`stats`、`functions[]`（id/name/sig/**file**/**module**/start/end/kind/short/role/io/where/steps/pseudocode/params/tradeoffs/gotchas/up/down/external/exc）、`edges[]`（s/t/l/dashed）、可选起始 `view` 和二维的 `layout`、`dir`、`viewbox`。
 - **`scope`**：覆盖范围声明（如「仅 main 第一层调用链，15 / 约 800 函数」），显示在顶部统计后。**只分析部分代码时必须填**，否则读者会误以为这是全量文档。
 - **`module`**：用于模块筛选和二维布局。单模块时可省略。
 - **多文件**：`functions[].file` 指定该函数所在文件（相对 spec 目录），不填则继承 `source_file`；跨文件项目用它。
