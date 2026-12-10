@@ -4,10 +4,9 @@
 
 Usage:  python render_html.py <spec.json> <out.html>
 
-Layout: if spec["layout"] is omitted, levels are auto-computed from the call edges
-(longest-path layering, callbacks/self-loops excluded), so deep graphs work without
-hand-written coordinates. The page ships with a draggable graph/panel splitter,
-a resizable panel, and wheel-zoom / drag-pan for large graphs.
+Layout: callers and callees are layered by longest path after condensing cycles.
+The standalone page includes a 2D graph and an orbitable 3D view with shared
+function details. Set spec["view"] to "2d" or "3d" to choose the opening view.
 
 Spec schema:
 {
@@ -29,12 +28,67 @@ Spec schema:
 """
 import json
 import math
-from collections import defaultdict, deque
 import sys
+from collections import defaultdict, deque
+from html import escape
 from pathlib import Path
 
 
-def auto_layout(fns, edges, target_ratio=1.6):
+def call_levels(names, edges):
+    """Assign a tier to each function, keeping recursive components together."""
+    outgoing = {name: [] for name in names}
+    incoming = {name: [] for name in names}
+    for edge in edges:
+        source, target = edge["s"], edge["t"]
+        outgoing[source].append(target)
+        incoming[target].append(source)
+
+    finished = []
+    visited = set()
+    for name in names:
+        if name in visited:
+            continue
+        visited.add(name)
+        stack = [(name, iter(outgoing[name]))]
+        while stack:
+            current, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                finished.append(current)
+                stack.pop()
+            elif child not in visited:
+                visited.add(child)
+                stack.append((child, iter(outgoing[child])))
+
+    components = {}
+    tiers = []
+    for name in reversed(finished):
+        if name in components:
+            continue
+        component = len(tiers)
+        tiers.append(0)
+        components[name] = component
+        stack = [name]
+        while stack:
+            current = stack.pop()
+            for parent in incoming[current]:
+                if parent not in components:
+                    components[parent] = component
+                    stack.append(parent)
+
+    successors = [set() for _ in tiers]
+    for edge in edges:
+        source, target = components[edge["s"]], components[edge["t"]]
+        if source != target:
+            successors[source].add(target)
+    # Kosaraju discovers the condensed components in topological order.
+    for source, targets in enumerate(successors):
+        for target in targets:
+            tiers[target] = max(tiers[target], tiers[source] + 1)
+    return {name: tiers[components[name]] for name in names}
+
+
+def auto_layout(fns, edges, target_ratio=1.6, level=None):
     """Module bands: each module gets a horizontal band (entry module first).
     Inside a band, levels become columns, columns are centered and siblings are
     split evenly (dynamic column count, no hard cap).
@@ -42,25 +96,12 @@ def auto_layout(fns, edges, target_ratio=1.6):
     Bands keep one module's callbacks together, so opening the entry module is
     readable instead of being spread across the whole canvas."""
     names = [f["id"] for f in fns]
-    ins = {n: [] for n in names}
+    if level is None:
+        level = call_levels(names, edges)
     outdeg = {n: 0 for n in names}
     for e in edges:
-        if e["s"] == e["t"]:
-            continue
-        if e["t"] in ins:
-            ins[e["t"]].append(e["s"])
-        if e["s"] in outdeg:
+        if e["s"] != e["t"]:
             outdeg[e["s"]] += 1
-    level = {n: 0 for n in names}
-    for _ in range(len(names) + 2):
-        changed = False
-        for n in names:
-            for p in ins[n]:
-                if level.get(p, 0) + 1 > level[n]:
-                    level[n] = level[p] + 1
-                    changed = True
-        if not changed:
-            break
 
     shorts = {f["id"]: f.get("short", "") for f in fns}
     mods = {f["id"]: (f.get("module") or "") for f in fns}
@@ -129,33 +170,67 @@ HTML = r"""<!DOCTYPE html>
 <title>__TITLE__</title>
 <style>
 :root{
-  --bg:#f4f6f9; --card:#fff; --border:#d9e1ea; --ink:#1f2937; --muted:#6b7280;
-  --brand:#1f3a5f; --accent:#2f6f9f; --panel-w:460px;
+  color-scheme:light;
+  --bg:#f4f7fb; --card:#fff; --graph-bg:#fbfdff; --tint:#edf5ff; --border:#dce6f2;
+  --ink:#182b43; --muted:#526880; --brand:#163c66; --accent:#195d9c; --link:var(--accent); --scope-ink:#8a411c;
+  --route:#339cff; --crossing:#f3883b; --edge:#7188a2; --selection:#174675;
+  --selection-text:#fff; --selection-ring:#fff; --neighbor-bg:#e9f4ff;
+  --neighbor-ink:#204e7c; --neighbor-border:#7ea8d1;
+  --code-bg:#14243a; --code-ink:#e2efff; --code-muted:#a0b6ce; --panel-w:460px;
+  --entry-fill:#dceeff; --entry-stroke:#689ccd; --train-fill:#e0f2ee; --train-stroke:#4f9289;
+  --eval-fill:#fff0df; --eval-stroke:#be804f; --util-fill:#f1f5fb; --util-stroke:#91a5bf;
+  --cb-fill:#f2eafd; --cb-stroke:#9679bc;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0b0b0c; --card:#18191b; --graph-bg:#101112; --tint:#25272a; --border:#37393d;
+  --ink:#ededed; --muted:#b3b3b3; --brand:#f5f5f5; --accent:#9acfff; --link:#d2d2d2; --scope-ink:#bfbfbf;
+  --route:#83c3ff; --crossing:#f59a56; --edge:#898f98; --selection:#24598b;
+  --selection-ring:#a7d5ff; --neighbor-bg:#263d55; --neighbor-ink:#e5e5e5; --neighbor-border:#658bb1;
+  --code-bg:#101113; --code-ink:#efefef; --code-muted:#adadad;
+  --entry-fill:#253c59; --entry-stroke:#6b9bd0; --train-fill:#203f3d; --train-stroke:#63aa9d;
+  --eval-fill:#483628; --eval-stroke:#bd8a60; --util-fill:#26292e; --util-stroke:#85909f;
+  --cb-fill:#3a2d4d; --cb-stroke:#9a80c0;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);
   font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 header{flex:0 0 48px;height:48px;display:flex;align-items:center;gap:16px;
-  padding:0 18px;background:var(--brand);color:#fff;overflow:hidden}
+  padding:0 18px;background:var(--card);color:var(--brand);border-bottom:1px solid var(--border);overflow:hidden}
 header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-header .stats{font-size:12px;opacity:.85;display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
-header .stats .scope{color:#ffd28a;border-left:1px solid rgba(255,255,255,.35);padding-left:14px}
+header .stats{font-size:12px;color:var(--muted);display:flex;gap:14px;white-space:nowrap;flex:0 0 auto}
+header .stats .scope{color:var(--scope-ink);border-left:1px solid var(--border);padding-left:14px}
 header .spacer{flex:1 1 auto;min-width:12px}
-header input{flex:0 0 auto;background:#2b4a70;border:1px solid #4a6a90;color:#fff;
+header input{flex:0 0 auto;background:var(--graph-bg);border:1px solid var(--border);color:var(--ink);
   padding:5px 10px;border-radius:6px;font-size:13px;width:190px;outline:none}
-header input::placeholder{color:#a9bed6}
+header input::placeholder{color:var(--muted)}
+header input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 #graphwrap{flex:1 1 auto;min-width:220px;position:relative;margin:10px 0 10px 10px;
-  background:#fbfcfe;border:1px solid var(--border);border-radius:10px;overflow:hidden;
+  background:var(--graph-bg);border:1px solid var(--border);border-radius:10px;overflow:hidden;
   display:flex;flex-direction:column;padding:10px 12px 4px;
   transition:border-color .15s,box-shadow .15s}
-#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,159,.14)}
+#graphwrap.panning{border-color:var(--accent);box-shadow:0 0 0 2px var(--tint)}
 #graph{flex:1 1 auto;min-height:0;width:100%;display:block;touch-action:none;cursor:default}
+[hidden]{display:none!important}
+#graph-3d{flex:1 1 0;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
+#graph-3d.node-hit{cursor:pointer}
+#graph-3d.panning{cursor:grabbing}
+.viewbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 0 auto;padding:7px 10px 0}
+.viewbar button,.viewbar select{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
+  border:1px solid var(--border);border-radius:6px;background:var(--card)}
+.viewbar button{cursor:pointer}
+.viewbar button:hover{background:var(--tint)}
+.viewbar button[aria-pressed="true"]{background:var(--tint);border-color:var(--neighbor-border)}
+#theme-switch{margin-left:auto;white-space:nowrap}
+#space-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#space-picker{max-width:min(220px,100%)}
+#space-status{min-height:1.6em;font-size:12px;color:var(--muted);padding:2px;overflow-wrap:anywhere}
 #splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
 #splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
-  background:#dbe3ec;border-radius:1px;transition:background .15s,width .15s}
+  background:var(--border);border-radius:1px;transition:background .15s,width .15s}
 #splitter:hover::after,#splitter.dragging::after{background:var(--accent);width:3px;left:2.5px}
 #panel{flex:0 0 0;width:0;overflow:hidden;background:var(--card)}
 #panel.open{flex:0 0 var(--panel-w);width:var(--panel-w);overflow-y:auto;
@@ -163,80 +238,82 @@ main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 .panel-inner{padding:16px 18px 40px}
 .panel-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
 .panel-head h2{font-size:17px;margin:0;color:var(--brand);word-break:break-all}
-.panel-head .close{margin-left:auto;border:1px solid var(--border);background:#fff;
+.panel-head .close{margin-left:auto;border:1px solid var(--border);background:var(--card);
   border-radius:6px;cursor:pointer;padding:3px 9px;color:var(--muted);flex:0 0 auto}
 .loc{font-size:12px;color:var(--muted);margin-bottom:12px}
-section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:#fff}
+section.block{border:1px solid var(--border);border-radius:8px;margin:9px 0;background:var(--card)}
 section.block > summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:13px;
   color:var(--brand);list-style:none;display:flex;align-items:center;gap:8px}
 section.block > summary::-webkit-details-marker{display:none}
-section.block > summary::before{content:"\25B8";color:var(--accent);transition:transform .15s}
+section.block > summary::before{content:"\25B8";color:var(--link);transition:transform .15s}
 section.block[open] > summary::before{transform:rotate(90deg)}
 section.block .body{padding:0 12px 12px;font-size:13px}
-.role{color:#374151}
-.step{margin:8px 0;padding-left:10px;border-left:3px solid #cfe0ee}
+.block > summary, .step .t{color:var(--brand)}
+.role{color:var(--ink)}
+.step{margin:8px 0;padding-left:10px;border-left:3px solid var(--border)}
 .step .t{font-weight:600}
-.step .l{font-size:11px;color:#94a3b8;font-family:Consolas,monospace}
-.step .d{color:#4b5563;margin-top:2px}
+.step .l{font-size:11px;color:var(--muted);font-family:Consolas,monospace}
+.step .d{color:var(--ink);margin-top:2px}
 .stepcode{margin:5px 0 2px}
-.stepcode > summary{cursor:pointer;font-size:11px;color:var(--accent);padding:1px 0;list-style:none}
+.stepcode > summary{cursor:pointer;font-size:11px;color:var(--link);padding:1px 0;list-style:none}
 .stepcode > summary::-webkit-details-marker{display:none}
 .stepcode > summary::before{content:"\25B8 ";font-size:10px}
 .stepcode[open] > summary::before{content:"\25BE "}
 .stepcode pre{max-height:340px;overflow:auto;margin:4px 0 0;padding:8px}
-pre{background:#0f172a;color:#d6e4f0;border-radius:8px;padding:11px;overflow:auto;
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:11px;overflow:auto;
   font:12px/1.55 Consolas,"Cascadia Code",monospace;margin:6px 0 0}
-pre.pseudo{background:#f3f7fb;color:#1f3a5f;border:1px solid #d9e6f2}
+pre.pseudo{background:var(--tint);color:var(--brand);border:1px solid var(--border)}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
-th,td{border:1px solid #d9e1ea;padding:5px 8px;text-align:left;vertical-align:top}
-th{background:#eef4fa;color:#334155;font-weight:600}
-.links a{color:var(--accent);text-decoration:none;border-bottom:1px dashed #9dbfd8;
+th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--tint);color:var(--brand);font-weight:600}
+.links a{color:var(--link);text-decoration:none;border-bottom:1px dashed var(--neighbor-border);
   cursor:pointer;margin-right:8px}
-.links a:hover{color:#1f3a5f}
+.links a:hover{color:var(--brand)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;
-  color:var(--muted);background:#fafcfe}
+  color:var(--muted);background:var(--graph-bg)}
 ul.tight{margin:4px 0;padding-left:18px}
 ul.tight li{margin:3px 0}
 svg .node,svg .node rect{cursor:pointer}
 svg .node rect{transition:stroke-width .12s}
 svg .node:hover rect{stroke-width:2.4}
-svg .node.selected rect{stroke:#1f3a5f;stroke-width:2.6}
+svg .node.selected rect{stroke:var(--accent);stroke-width:2.6}
 svg .node.dim{opacity:.25}
-svg .edge{stroke:#8c99a8;fill:none;stroke-width:1.4;opacity:.62}
-svg .edge.dashed{stroke:#b85450;stroke-dasharray:5 4}
+svg .edge{stroke:var(--edge);fill:none;stroke-width:1.4;opacity:.62}
+svg .edge.dashed{stroke:var(--crossing);stroke-dasharray:5 4}
 svg .edge.dim{opacity:.12}
-svg .edge.hl{stroke:#1f3a5f;stroke-width:2.2;opacity:1}
-svg .elabel{font-size:9px;fill:#64748b;paint-order:stroke;stroke:#fff;stroke-width:3}
-svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:#1f2937;pointer-events:none}
-svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
-.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
+svg .edge.hl{stroke:var(--route);stroke-width:2.2;opacity:1}
+svg .edge.dashed.hl{stroke:var(--crossing)}
+svg .elabel{font-size:9px;fill:var(--muted);paint-order:stroke;stroke:var(--graph-bg);stroke-width:3}
+svg .nlabel{font:13px "Microsoft YaHei",system-ui;fill:var(--ink);pointer-events:none}
+svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:none}
+.mini{margin:6px 0 12px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--graph-bg)}
 .mini svg{display:block;width:100%;height:auto}
-.mini text{font:11px "Microsoft YaHei",system-ui;fill:#1f2937}
-.mini text.cur{fill:#ffffff;font-weight:600}
+.mini text{font:11px "Microsoft YaHei",system-ui;fill:var(--ink)}
+.mini text.cur{fill:var(--selection-text);font-weight:600}
 .mini-node:hover rect{stroke-width:2.4}
 .legend{flex:0 0 auto;display:flex;gap:12px;flex-wrap:wrap;
   padding:5px 2px 3px;border-radius:8px;background:transparent;
   border:0;font-size:11.5px;color:var(--muted);z-index:5;align-items:center}
 .legend-items{display:inline-flex;gap:12px;flex-wrap:wrap;align-items:center}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;
-  border:1.5px solid #7c8794;vertical-align:-1px}
+  border:1.5px solid var(--edge);vertical-align:-1px}
 .modulebar{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;padding:2px 2px 4px;font-size:11.5px}
 .modulebar:empty{display:none}
-.mbtn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:1px 9px;
-  cursor:pointer;color:#475569;font-size:11.5px}
+.mbtn{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:1px 9px;
+  cursor:pointer;color:var(--muted);font-size:11.5px}
 .mbtn:hover{border-color:var(--accent);color:var(--brand)}
 .mbtn.off{opacity:.42;text-decoration:line-through}
-.mbtn[data-mod="__all"]{background:#eef4fa;border-color:#c9d6e3}
+.mbtn[data-mod="__all"]{background:var(--tint);border-color:var(--border)}
 .zoomctl{position:absolute;right:12px;top:10px;display:flex;gap:4px;z-index:5}
-.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:#fff;
-  border-radius:6px;cursor:pointer;color:#334155;font-size:14px;line-height:1}
-.zoomctl button:hover{background:#eef4fa}
+.zoomctl button{width:30px;height:28px;border:1px solid var(--border);background:var(--card);
+  border-radius:6px;cursor:pointer;color:var(--ink);font-size:14px;line-height:1}
+.zoomctl button:hover{background:var(--tint)}
 .zoomctl button.wide{width:auto;padding:0 9px;font-size:12px}
 .code .cl{display:flex;gap:10px;white-space:pre;font:12px/1.55 Consolas,"Cascadia Code",monospace}
-.code .ln{color:#5b7089;user-select:none;text-align:right;min-width:26px}
-.code .ct{color:#d6e4f0}
-.code .cl.cm .ct{color:#7b93a8;font-style:italic}
+.code .ln{color:var(--code-muted);user-select:none;text-align:right;min-width:26px}
+.code .ct{color:var(--code-ink)}
+.code .cl.cm .ct{color:var(--code-muted);font-style:italic}
 @media (max-width:760px){
   header .stats{display:none}
   header input{width:140px}
@@ -252,19 +329,33 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
   <div class="spacer"></div>
   <input id="search" placeholder="搜索函数…" autocomplete="off">
 </header>
+<div class="viewbar" role="group" aria-label="调用图视图">
+  <button id="view-2d" type="button" aria-pressed="true">二维</button>
+  <button id="view-3d" type="button" aria-pressed="false">三维</button>
+  <div id="space-controls" hidden>
+    <select id="space-picker" aria-label="定位函数"></select>
+    <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
+    <button id="space-left" type="button" aria-label="向左旋转">←</button>
+    <button id="space-right" type="button" aria-label="向右旋转">→</button>
+    <button id="space-reset" type="button">适应窗口</button>
+  </div>
+  <button id="theme-switch" type="button">深色模式</button>
+</div>
 <main>
   <div id="graphwrap">
     <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div class="zoomctl">
+    <canvas id="graph-3d" hidden role="img" aria-label="分层三维调用图，拖动旋转，滚轮缩放。点击节点或相连函数名，也可用函数列表查看详情。"></canvas>
+    <div id="zoom-2d" class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
       <button data-z="fit" class="wide" title="只看主干（浅层）">主干</button>
       <button data-z="all" class="wide" title="显示全部函数">全图</button>
     </div>
-    <div class="legend">
+    <div class="legend" id="legend-2d">
       <span id="legendItems" class="legend-items"></span>
       <span>滚轮缩放 · 空白处拖动平移 · 点节点看实现</span>
     </div>
+    <div id="space-status" hidden aria-live="polite"></div>
     <div class="modulebar" id="modulebar"></div>
   </div>
   <div id="splitter" title="拖动调整宽度"></div>
@@ -274,18 +365,21 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:#6b7280;pointer-events:none}
 const DATA = __DATA__;
 const VB0 = DATA.viewbox;
 const FUNCS = Object.fromEntries(DATA.functions.map(f => [f.id, f]));
-const STYLE = {
-  entry:{fill:"#dae8fc",stroke:"#6c8ebf"}, train:{fill:"#d5e8d4",stroke:"#82b366"},
-  eval:{fill:"#fff2cc",stroke:"#d6b656"},  util:{fill:"#f5f5f5",stroke:"#9aa5b1"},
-  cb:{fill:"#f8cecc",stroke:"#b85450"}
-};
+const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
+const STYLE = Object.fromEntries(KIND_ORDER.map(kind => [
+  kind, {fill:`var(--${kind}-fill)`, stroke:`var(--${kind}-stroke)`},
+]));
 const svg = document.getElementById("graph");
+__GRAPH_3D__
 const NS = "http://www.w3.org/2000/svg";
 const byId = {};
 let selected = null;
 let dimMode = false;   /* keep the selected node dimmed even after the pointer leaves */
 let hiddenMods = new Set();
 let applyModuleFilter = null;
+let space = null;
+let opened2d = false;
+let query = "";
 const VB_MAIN = DATA.viewbox_main || VB0;
 let vb = {x:VB_MAIN[0], y:VB_MAIN[1], w:VB_MAIN[2], h:VB_MAIN[3]};
 
@@ -299,12 +393,15 @@ function el(tag, attrs, parent){
   return e;
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function matchesSearch(f){
+  return (f.name + " " + f.short + " " + f.role).toLowerCase().includes(query);
+}
 
 function build(){
   const defs = el("defs", {}, svg);
   const marker = el("marker", {id:"arrow", viewBox:"0 0 10 10", refX:"9", refY:"5",
     markerWidth:"6", markerHeight:"6", orient:"auto-start-reverse"}, defs);
-  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"#8c99a8"}, marker);
+  el("path", {d:"M 0 0 L 10 5 L 0 10 z", fill:"var(--edge)"}, marker);
 
   /* spread edge anchors along node edges, otherwise all edges of a fan-out node
      leave from the same point and collapse into one thick bundle */
@@ -406,7 +503,7 @@ function codeBlock(f){
 }
 function chipList(arr){
   return (arr && arr.length) ? arr.map(x => `<a data-goto="${esc(x)}">${esc(x)}</a>`).join("")
-                             : "<span style='color:#94a3b8'>—</span>";
+                             : "<span style='color:var(--muted)'>—</span>";
 }
 
 function parseRanges(l){
@@ -518,18 +615,18 @@ function renderMini(f){
   const stOf = id => (FUNCS[id] && STYLE[FUNCS[id].kind]) || STYLE.util;
   const labelOf = id => esc(((FUNCS[id] && FUNCS[id].name) || id)).slice(0, 20);
   let h = '<defs><marker id="mArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">' +
-          '<path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa7b4"/></marker></defs>';
+          '<path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge)"/></marker></defs>';
   const edge = (x1, y1, x2, y2) => {
     const dx = Math.max(20, Math.abs(x2 - x1) * 0.35);
     h += `<path d="M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" fill="none" ` +
-         `stroke="#9aa7b4" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
+         `stroke="var(--edge)" stroke-width="1.2" marker-end="url(#mArrow)"/>`;
   };
   L.forEach(n => edge(n.x + NW, n.y + NH / 2, xC, midY));
   R.forEach(n => edge(xC + NW, midY, n.x, n.y + NH / 2));
 
   const box = (x, y, st, label, id, isCur) => {
-    const fill = isCur ? "#2f6f9f" : st.fill;
-    const stroke = isCur ? "#1d4e73" : st.stroke;
+    const fill = isCur ? "var(--selection)" : st.fill;
+    const stroke = isCur ? "var(--accent)" : st.stroke;
     return `<g ${id ? `data-fn="${id}"` : ""} class="mini-node" style="cursor:${id ? "pointer" : "default"}">` +
       `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="${fill}" stroke="${stroke}" ` +
       `stroke-width="${isCur ? 2.4 : 1.3}"/>` +
@@ -551,6 +648,7 @@ function renderMini(f){
 function select(id){
   if (selected && byId[selected]) byId[selected].classList.remove("selected");
   selected = id;
+  if (space) space.select(id);
   const panel = document.getElementById("panel");
   const sp = document.getElementById("splitter");
   if (!id) {
@@ -618,6 +716,7 @@ svg.addEventListener("wheel", ev => {
 let pan = null;
 const graphwrap = document.getElementById("graphwrap");
 graphwrap.addEventListener("mousedown", ev => {
+  if (svg.hasAttribute("hidden") || ev.button !== 0) return;
   if (ev.target.closest(".node") || ev.target.closest(".zoomctl")) return;
   pan = {x:ev.clientX, y:ev.clientY, vb:{...vb}, moved:false};
   graphwrap.classList.add("panning");
@@ -628,6 +727,7 @@ window.addEventListener("mousemove", ev => {
   // 1px of mouse must move the drawing 1px: divide by the real scale
   if (Math.abs(ev.clientX - pan.x) + Math.abs(ev.clientY - pan.y) > 3) pan.moved = true;
   const sc = Math.min(r.width / pan.vb.w, r.height / pan.vb.h);
+  if (!(sc > 0)) return;
   vb.x = pan.vb.x - (ev.clientX - pan.x) / sc;
   vb.y = pan.vb.y - (ev.clientY - pan.y) / sc;
   applyVB();
@@ -655,6 +755,31 @@ document.querySelectorAll(".zoomctl button").forEach(b => {
 const splitter = document.getElementById("splitter");
 const panel = document.getElementById("panel");
 const root = document.documentElement;
+const themeButton = document.getElementById("theme-switch");
+const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
+let themePreference;
+try {
+  const savedTheme = localStorage.getItem("cgw-theme");
+  if (savedTheme === "dark" || savedTheme === "light") themePreference = savedTheme;
+} catch (e) {}
+
+function updateTheme(){
+  const theme = themePreference || (systemDark?.matches ? "dark" : "light");
+  root.setAttribute("data-theme", theme);
+  const next = theme === "dark" ? "浅色模式" : "深色模式";
+  themeButton.textContent = next;
+  themeButton.setAttribute("aria-label", "切换到" + next);
+  space?.recolor();
+}
+
+themeButton.addEventListener("click", () => {
+  themePreference = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  try { localStorage.setItem("cgw-theme", themePreference); } catch (e) {}
+  updateTheme();
+});
+systemDark?.addEventListener?.("change", updateTheme);
+updateTheme();
+
 try {
   const saved = localStorage.getItem("cgw-panelw");
   if (saved) root.style.setProperty("--panel-w", saved + "px");
@@ -682,11 +807,11 @@ window.addEventListener("mouseup", () => {
 
 /* ---------- search / keys ---------- */
 document.getElementById("search").addEventListener("input", ev => {
-  const q = ev.target.value.trim().toLowerCase();
-  if (!q) { highlight(null); return; }
+  query = ev.target.value.trim().toLowerCase();
+  if (space) space.refresh();
+  if (!query) { highlight(null); return; }
   DATA.functions.forEach(f => {
-    const hit = (f.name + " " + f.short + " " + f.role).toLowerCase().includes(q);
-    if (byId[f.id]) byId[f.id].classList.toggle("dim", !hit);
+    if (byId[f.id]) byId[f.id].classList.toggle("dim", !matchesSearch(f));
   });
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") select(null); });
@@ -702,16 +827,9 @@ document.getElementById("stats").innerHTML =
 
 build();
 const firstFn = DATA.functions.find(f => f.kind === "entry") || DATA.functions[0];
-if (firstFn) select(firstFn.id);
-/* large projects open on the entry module only */
-if (DATA.default_module && typeof applyModuleFilter === "function") {
-  MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
-  applyModuleFilter();
-}
 
 /* legend: only the kinds actually used, neutral names */
 const KIND_NAME = {entry:"入口", train:"主流程", eval:"收尾", util:"工具/数据", cb:"回调"};
-const KIND_ORDER = ["entry", "train", "eval", "util", "cb"];
 const usedKinds = new Set(DATA.functions.map(f => f.kind));
 document.getElementById("legendItems").innerHTML = KIND_ORDER
   .filter(k => usedKinds.has(k))
@@ -744,6 +862,7 @@ if (MODS.length > 1) {
       if (b.dataset.mod === "__all") b.classList.toggle("off", hiddenMods.size === MODS.length);
       else b.classList.toggle("off", hiddenMods.has(b.dataset.mod));
     });
+    if (space) space.refresh();
   };
   bar.addEventListener("click", ev => {
     const b = ev.target.closest(".mbtn");
@@ -756,6 +875,50 @@ if (MODS.length > 1) {
     applyModuleFilter();
   });
 }
+
+function setView(view){
+  const is3d = view === "3d";
+  const canvas = document.getElementById("graph-3d");
+  canvas.hidden = !is3d;
+  // SVG elements do not reflect the HTML hidden property.
+  svg.toggleAttribute("hidden", is3d);
+  document.getElementById("space-controls").hidden = !is3d;
+  document.getElementById("space-status").hidden = !is3d;
+  document.getElementById("legend-2d").hidden = is3d;
+  document.getElementById("zoom-2d").hidden = is3d;
+  document.getElementById("view-2d").setAttribute("aria-pressed", String(!is3d));
+  document.getElementById("view-3d").setAttribute("aria-pressed", String(is3d));
+  if (is3d && pan) {
+    pan = null;
+    graphwrap.classList.remove("panning");
+  }
+  if (is3d && !space) {
+    space = createCallGraph3D({
+      canvas, data: DATA, selected: selected || firstFn.id, onSelect: select,
+      matches: f => !hiddenMods.has(f.module) && matchesSearch(f),
+    });
+    if (!space) {
+      document.getElementById("view-3d").disabled = true;
+      setView("2d");
+      return;
+    }
+  }
+  if (is3d) space.refresh();
+  else if (!opened2d) {
+    opened2d = true;
+    if (!selected) select(firstFn.id);
+  }
+}
+
+document.getElementById("view-2d").addEventListener("click", () => setView("2d"));
+document.getElementById("view-3d").addEventListener("click", () => setView("3d"));
+if (DATA.view === "2d") {
+  if (DATA.default_module && applyModuleFilter) {
+    MODS.forEach(m => { if (m !== DATA.default_module) hiddenMods.add(m); });
+    applyModuleFilter();
+  }
+}
+setView(DATA.view);
 </script>
 </body>
 </html>
@@ -783,6 +946,9 @@ def main():
             sources[key] = p.read_text(encoding="utf-8")
 
     ids = {f["id"] for f in spec["functions"]}
+    if not ids or len(ids) != len(spec["functions"]):
+        print("functions must be non-empty and have unique IDs")
+        return 1
     missing = [e for e in spec["edges"] if e["s"] not in ids or e["t"] not in ids]
     if missing:
         print(f"edges reference unknown functions: {missing}")
@@ -800,11 +966,15 @@ def main():
         f.setdefault("kind", "util")
         f.setdefault("short", "")
 
-    levels = None
+    levels = call_levels([f["id"] for f in spec["functions"]], spec["edges"])
+    view = spec.get("view", "3d" if len(ids) > 40 or max(levels.values()) > 4 else "2d")
+    if view not in ("2d", "3d"):
+        print('view must be "2d" or "3d"')
+        return 1
     if spec.get("layout"):
         pos, direction = spec["layout"], spec.get("dir", "v")
     else:
-        pos, direction, levels = auto_layout(spec["functions"], spec["edges"])
+        pos, direction, _ = auto_layout(spec["functions"], spec["edges"], level=levels)
     vb = spec.get("viewbox")
     if not (isinstance(vb, (list, tuple)) and len(vb) == 4
             and all(isinstance(v, (int, float)) for v in vb)):
@@ -813,7 +983,7 @@ def main():
     # readable opening view: the subgraph reachable from the entry (3 levels deep),
     # not every level-0 node (DSA callbacks have no static caller and would all be roots)
     main_vb = vb
-    if levels:
+    if not spec.get("layout"):
         entries = [f["id"] for f in spec["functions"] if f.get("kind") == "entry"] \
                   or [n for n, lv in levels.items() if lv == 0]
         down_map = defaultdict(list)
@@ -859,14 +1029,18 @@ def main():
         "viewbox": vb,
         "viewbox_main": main_vb,
         "default_module": default_module,
+        "levels": levels,
+        "view": view,
     }
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
-    html = (HTML.replace("__TITLE__", spec.get("title", "call graph"))
+    graph_3d = Path(__file__).with_name("graph_3d.js").read_text(encoding="utf-8")
+    html = (HTML.replace("__TITLE__", escape(spec.get("title", "call graph")))
+                .replace("__GRAPH_3D__", graph_3d)
                 .replace("__DATA__", payload))
     out_path.write_text(html, encoding="utf-8")
     print(f"ok functions={len(spec['functions'])} edges={len(spec['edges'])} "
-          f"layout={'manual' if spec.get('layout') else 'auto'} bytes={len(html)}")
+          f"layout={'manual' if spec.get('layout') else 'auto'} view={view} bytes={len(html.encode('utf-8'))}")
     return 0
 
 
