@@ -113,8 +113,25 @@ try {
     assert(!get('graph-3d').hidden && get('graph').hasAttribute('hidden'));
     const picker = get('space-picker');
     assert.equal(picker.children.length, DATA.functions.length + 1);
+    assert.equal(picker.children[0].value, '');
+    const options = picker.children.slice(1);
+    assert.equal(new Set(options.map(option => option.value)).size, DATA.functions.length);
+    for (let i = 1; i < options.length; i++) {
+      const previous = options[i-1].value;
+      const current = options[i].value;
+      const tierDifference = DATA.levels[current] - DATA.levels[previous];
+      assert(tierDifference > 0 || (tierDifference === 0 &&
+        FUNCS[previous].name.localeCompare(FUNCS[current].name, 'en', {sensitivity:'base'}) <= 0));
+    }
     const initial = drawFrame();
     assert(initial.strokes >= DATA.edges.length);
+    const grid = get('space-grid');
+    grid.listeners.click();
+    assert.equal(grid.getAttribute('aria-pressed'), 'true');
+    assert.equal(drawFrame().strokes, initial.strokes + 1);
+    grid.listeners.click();
+    assert.equal(grid.getAttribute('aria-pressed'), 'false');
+    assert.equal(drawFrame().strokes, initial.strokes);
     const theme = get('theme-switch');
     assert.equal(root.getAttribute('data-theme'), 'light');
     theme.listeners.click();
@@ -145,6 +162,7 @@ try {
     get('space-reset').listeners.click();
     assert.deepEqual(drawFrame().firstPoint, initial.firstPoint);
     const canvas = get('graph-3d');
+    let beforeZoom = initial.firstPoint;
     const relatedLabel = initial.paintedLabels.find(label =>
       label.color === palette['--neighbor-ink'] && directNames.has(label.text));
     if (relatedLabel) {
@@ -164,10 +182,11 @@ try {
       assert.equal(selected, related.id);
       assert.equal(picker.value, related.id);
       assert(get('panel').classList.contains('open'));
+      beforeZoom = drawFrame().firstPoint;
     }
     canvas.listeners.wheel({clientX: 130, clientY: 180, deltaY: -160, preventDefault(){}});
     const zoomed = drawFrame().firstPoint;
-    assert.notDeepEqual(zoomed, initial.firstPoint);
+    assert.notDeepEqual(zoomed, beforeZoom);
     canvas.listeners.pointerdown({isPrimary:true,button:0,pointerId:1,clientX:130,clientY:180});
     canvas.listeners.pointermove({shiftKey:true,pointerId:1,clientX:152,clientY:190});
     canvas.listeners.pointerup({type:'pointerup',pointerId:1});
@@ -175,7 +194,7 @@ try {
     assert(Math.abs(panned[0] - zoomed[0] - 22) < 1e-6);
     assert(Math.abs(panned[1] - zoomed[1] - 10) < 1e-6);
     get('space-reset').listeners.click();
-    assert.deepEqual(drawFrame().firstPoint, initial.firstPoint);
+    assert.deepEqual(drawFrame().firstPoint, beforeZoom);
 
     for (const fn of DATA.functions) {
       picker.value = fn.id;

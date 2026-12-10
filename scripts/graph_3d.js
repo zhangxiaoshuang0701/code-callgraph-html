@@ -5,7 +5,11 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
 
   const picker = document.getElementById("space-picker");
   const focusButton = document.getElementById("space-focus");
+  const gridButton = document.getElementById("space-grid");
   const status = document.getElementById("space-status");
+  const byName = new Intl.Collator("en", {sensitivity: "base"});
+  const pickerOrder = data.functions.slice().sort((a, b) =>
+    data.levels[a.id] - data.levels[b.id] || byName.compare(a.name, b.name) || a.id.localeCompare(b.id, "en"));
   const tiers = Array.from({length: Math.max(...Object.values(data.levels)) + 1}, () => []);
   const nodes = new Map();
   for (const fn of data.functions) {
@@ -65,6 +69,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   let id = selected;
   let hovered = null;
   let focus = false;
+  let showGrid = false;
   const initialYaw = -.42, initialPitch = .24;
   let yaw = initialYaw, pitch = initialPitch, zoom = 1, panX = 0, panY = 0;
   let width = 0, height = 0, frame = 0, drag = null;
@@ -241,7 +246,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     if (canvas.hidden || !width || !height) return;
     ctx.clearRect(0, 0, width, height);
     const project = projector();
-    drawTiers(project);
+    if (showGrid) drawTiers(project);
     const active = permitted.filter(({edge}) => edge.s === id || edge.t === id);
     const neighbors = new Set([id]);
     for (const {edge} of active) {
@@ -369,7 +374,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     placeholder.value = "";
     placeholder.textContent = visible.size ? "定位函数…" : "没有匹配函数";
     picker.appendChild(placeholder);
-    for (const fn of data.functions) {
+    for (const fn of pickerOrder) {
       if (!visible.has(fn.id)) continue;
       const option = document.createElement("option");
       option.value = fn.id;
@@ -445,6 +450,11 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   }
 
   picker.addEventListener("change", () => { if (picker.value) onSelect(picker.value); });
+  gridButton.addEventListener("click", () => {
+    showGrid = !showGrid;
+    gridButton.setAttribute("aria-pressed", String(showGrid));
+    schedule();
+  });
   focusButton.addEventListener("click", () => {
     focus = !focus;
     updateSelection();

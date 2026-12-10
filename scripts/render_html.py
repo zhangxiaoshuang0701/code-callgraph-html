@@ -335,6 +335,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   <div id="space-controls" hidden>
     <select id="space-picker" aria-label="定位函数"></select>
     <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
+    <button id="space-grid" type="button" aria-pressed="false">显示网格</button>
     <button id="space-left" type="button" aria-label="向左旋转">←</button>
     <button id="space-right" type="button" aria-label="向右旋转">→</button>
     <button id="space-reset" type="button">适应窗口</button>
