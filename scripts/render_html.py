@@ -218,15 +218,32 @@ main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 #graph-3d{flex:1 1 0;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
 #graph-3d.node-hit{cursor:pointer}
 #graph-3d.panning{cursor:grabbing}
+:root[data-theme="light"] #graph-3d{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M7%2013V7a1.4%201.4%200%200%201%202.8%200v3-6a1.4%201.4%200%200%201%202.8%200v6-5a1.4%201.4%200%200%201%202.8%200v6-3a1.4%201.4%200%200%201%202.8%200v7a7%207%200%200%201-7%207h-.5a6%206%200%200%201-4.8-2.4l-3.1-4.1a1.5%201.5%200%200%201%202.2-2l2%201.8z%22%2F%3E%3C%2Fsvg%3E") 11 11,grab}
+:root[data-theme="light"] #graph-3d.node-hit{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M7%2013V4a1.5%201.5%200%200%201%203%200v7-1a1.45%201.45%200%200%201%202.9%200v1a1.45%201.45%200%200%201%202.9%200v1a1.45%201.45%200%200%201%202.9%200v4a6%206%200%200%201-6%206h-1A6.5%206.5%200%200%201%207%2019.8l-4.1-4.5a1.5%201.5%200%200%201%202.1-2.1l2%201.8z%22%2F%3E%3C%2Fsvg%3E") 8 3,pointer}
+:root[data-theme="light"] #graph-3d.panning{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M5%2011V8a1.6%201.6%200%200%201%203.2%200v1-3a1.6%201.6%200%200%201%203.2%200v2-2a1.6%201.6%200%200%201%203.2%200v3-1a1.6%201.6%200%200%201%203.2%200v7a6.5%206.5%200%200%201-6.5%206.5H11a6.6%206.6%200%200%201-5.2-2.5l-3.1-4a1.55%201.55%200%200%201%202.1-2.2l2%201.4z%22%2F%3E%3C%2Fsvg%3E") 11 11,grabbing}
+#space-hover-name{position:absolute;z-index:6;pointer-events:none;width:max-content;padding:4px 8px;border-radius:6px;
+  background:var(--selection);color:var(--selection-text);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .viewbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 0 auto;padding:7px 10px 0}
-.viewbar button,.viewbar select{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
+.viewbar button,.viewbar input{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
   border:1px solid var(--border);border-radius:6px;background:var(--card)}
 .viewbar button{cursor:pointer}
 .viewbar button:hover{background:var(--tint)}
 .viewbar button[aria-pressed="true"]{background:var(--tint);border-color:var(--neighbor-border)}
 #theme-switch{margin-left:auto;white-space:nowrap}
 #space-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-#space-picker{max-width:min(220px,100%)}
+.function-picker{position:relative;display:flex;width:min(212px,100%)}
+#space-picker{min-width:0;width:100%;border-radius:6px 0 0 6px}
+#space-picker::placeholder{color:var(--muted)}
+#space-picker-toggle{border-radius:0 6px 6px 0;border-left:0;flex:none}
+#space-picker:focus-visible,#space-picker-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.picker-results{position:absolute;top:calc(100% + 4px);left:0;z-index:20;width:max(100%,228px);
+  max-height:min(300px,42vh);overflow:auto;overscroll-behavior:contain;padding:4px;
+  border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-size:12px}
+.picker-option{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 8px;
+  border-radius:4px;cursor:pointer;overflow-wrap:anywhere}
+.picker-option:hover,.picker-option[aria-selected="true"]{background:var(--tint)}
+.picker-level,.picker-empty{color:var(--muted);white-space:nowrap}
+.picker-empty{padding:6px 8px}
 #space-status{min-height:1.6em;font-size:12px;color:var(--muted);padding:2px;overflow-wrap:anywhere}
 #splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
 #splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
@@ -318,6 +335,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   header .stats{display:none}
   header input{width:140px}
   .legend{display:none}
+  .picker-results{width:100%}
   #panel.open{flex-basis:100%;width:100%;margin:10px}
 }
 </style>
@@ -333,7 +351,13 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   <button id="view-2d" type="button" aria-pressed="true">二维</button>
   <button id="view-3d" type="button" aria-pressed="false">三维</button>
   <div id="space-controls" hidden>
-    <select id="space-picker" aria-label="定位函数"></select>
+    <div class="function-picker">
+      <input id="space-picker" type="text" placeholder="定位函数…" aria-label="定位函数" role="combobox"
+        aria-controls="space-picker-results" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+      <button id="space-picker-toggle" type="button" aria-label="展开或关闭函数列表"
+        aria-controls="space-picker-results" aria-expanded="false">⌄</button>
+      <div id="space-picker-results" class="picker-results" role="listbox" aria-label="匹配的函数" hidden></div>
+    </div>
     <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
     <button id="space-grid" type="button" aria-pressed="false">显示网格</button>
     <button id="space-left" type="button" aria-label="向左旋转">←</button>
@@ -346,6 +370,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   <div id="graphwrap">
     <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
     <canvas id="graph-3d" hidden role="img" aria-label="分层三维调用图，拖动旋转，滚轮缩放。点击节点或相连函数名，也可用函数列表查看详情。"></canvas>
+    <div id="space-hover-name" role="tooltip" hidden></div>
     <div id="zoom-2d" class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
@@ -905,9 +930,12 @@ function setView(view){
     }
   }
   if (is3d) space.refresh();
-  else if (!opened2d) {
-    opened2d = true;
-    if (!selected) select(firstFn.id);
+  else {
+    space?.deactivate();
+    if (!opened2d) {
+      opened2d = true;
+      if (!selected) select(firstFn.id);
+    }
   }
 }
 

@@ -54,15 +54,32 @@ main{flex:1 1 auto;min-height:0;display:flex;overflow:hidden}
 #graph-3d{flex:1 1 0;min-height:0;width:100%;display:block;touch-action:none;cursor:grab}
 #graph-3d.node-hit{cursor:pointer}
 #graph-3d.panning{cursor:grabbing}
+:root[data-theme="light"] #graph-3d{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M7%2013V7a1.4%201.4%200%200%201%202.8%200v3-6a1.4%201.4%200%200%201%202.8%200v6-5a1.4%201.4%200%200%201%202.8%200v6-3a1.4%201.4%200%200%201%202.8%200v7a7%207%200%200%201-7%207h-.5a6%206%200%200%201-4.8-2.4l-3.1-4.1a1.5%201.5%200%200%201%202.2-2l2%201.8z%22%2F%3E%3C%2Fsvg%3E") 11 11,grab}
+:root[data-theme="light"] #graph-3d.node-hit{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M7%2013V4a1.5%201.5%200%200%201%203%200v7-1a1.45%201.45%200%200%201%202.9%200v1a1.45%201.45%200%200%201%202.9%200v1a1.45%201.45%200%200%201%202.9%200v4a6%206%200%200%201-6%206h-1A6.5%206.5%200%200%201%207%2019.8l-4.1-4.5a1.5%201.5%200%200%201%202.1-2.1l2%201.8z%22%2F%3E%3C%2Fsvg%3E") 8 3,pointer}
+:root[data-theme="light"] #graph-3d.panning{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23161616%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.35%22%20stroke-linejoin%3D%22round%22%20d%3D%22M5%2011V8a1.6%201.6%200%200%201%203.2%200v1-3a1.6%201.6%200%200%201%203.2%200v2-2a1.6%201.6%200%200%201%203.2%200v3-1a1.6%201.6%200%200%201%203.2%200v7a6.5%206.5%200%200%201-6.5%206.5H11a6.6%206.6%200%200%201-5.2-2.5l-3.1-4a1.55%201.55%200%200%201%202.1-2.2l2%201.4z%22%2F%3E%3C%2Fsvg%3E") 11 11,grabbing}
+#space-hover-name{position:absolute;z-index:6;pointer-events:none;width:max-content;padding:4px 8px;border-radius:6px;
+  background:var(--selection);color:var(--selection-text);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .viewbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:0 0 auto;padding:7px 10px 0}
-.viewbar button,.viewbar select{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
+.viewbar button,.viewbar input{font:inherit;font-size:12px;color:var(--brand);padding:4px 8px;
   border:1px solid var(--border);border-radius:6px;background:var(--card)}
 .viewbar button{cursor:pointer}
 .viewbar button:hover{background:var(--tint)}
 .viewbar button[aria-pressed="true"]{background:var(--tint);border-color:var(--neighbor-border)}
 #theme-switch{margin-left:auto;white-space:nowrap}
 #space-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-#space-picker{max-width:min(220px,100%)}
+.function-picker{position:relative;display:flex;width:min(212px,100%)}
+#space-picker{min-width:0;width:100%;border-radius:6px 0 0 6px}
+#space-picker::placeholder{color:var(--muted)}
+#space-picker-toggle{border-radius:0 6px 6px 0;border-left:0;flex:none}
+#space-picker:focus-visible,#space-picker-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.picker-results{position:absolute;top:calc(100% + 4px);left:0;z-index:20;width:max(100%,228px);
+  max-height:min(300px,42vh);overflow:auto;overscroll-behavior:contain;padding:4px;
+  border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink);font-size:12px}
+.picker-option{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 8px;
+  border-radius:4px;cursor:pointer;overflow-wrap:anywhere}
+.picker-option:hover,.picker-option[aria-selected="true"]{background:var(--tint)}
+.picker-level,.picker-empty{color:var(--muted);white-space:nowrap}
+.picker-empty{padding:6px 8px}
 #space-status{min-height:1.6em;font-size:12px;color:var(--muted);padding:2px;overflow-wrap:anywhere}
 #splitter{flex:0 0 8px;cursor:col-resize;position:relative;margin:0;background:transparent}
 #splitter::after{content:"";position:absolute;left:3px;top:8px;bottom:8px;width:2px;
@@ -154,6 +171,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   header .stats{display:none}
   header input{width:140px}
   .legend{display:none}
+  .picker-results{width:100%}
   #panel.open{flex-basis:100%;width:100%;margin:10px}
 }
 </style>
@@ -169,7 +187,13 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   <button id="view-2d" type="button" aria-pressed="true">二维</button>
   <button id="view-3d" type="button" aria-pressed="false">三维</button>
   <div id="space-controls" hidden>
-    <select id="space-picker" aria-label="定位函数"></select>
+    <div class="function-picker">
+      <input id="space-picker" type="text" placeholder="定位函数…" aria-label="定位函数" role="combobox"
+        aria-controls="space-picker-results" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+      <button id="space-picker-toggle" type="button" aria-label="展开或关闭函数列表"
+        aria-controls="space-picker-results" aria-expanded="false">⌄</button>
+      <div id="space-picker-results" class="picker-results" role="listbox" aria-label="匹配的函数" hidden></div>
+    </div>
     <button id="space-focus" type="button" aria-pressed="false">仅看选中函数</button>
     <button id="space-grid" type="button" aria-pressed="false">显示网格</button>
     <button id="space-left" type="button" aria-label="向左旋转">←</button>
@@ -182,6 +206,7 @@ svg .nsub{font:9px "Microsoft YaHei",system-ui;fill:var(--muted);pointer-events:
   <div id="graphwrap">
     <svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg>
     <canvas id="graph-3d" hidden role="img" aria-label="分层三维调用图，拖动旋转，滚轮缩放。点击节点或相连函数名，也可用函数列表查看详情。"></canvas>
+    <div id="space-hover-name" role="tooltip" hidden></div>
     <div id="zoom-2d" class="zoomctl">
       <button data-z="out" title="缩小">−</button>
       <button data-z="in" title="放大">+</button>
@@ -208,17 +233,158 @@ const STYLE = Object.fromEntries(KIND_ORDER.map(kind => [
 ]));
 const svg = document.getElementById("graph");
 /* Embedded by render_html.py. Both graph views use the same functions and call edges. */
+function createFunctionPicker(data, onSelect) {
+  const input = document.getElementById("space-picker");
+  const toggle = document.getElementById("space-picker-toggle");
+  const list = document.getElementById("space-picker-results");
+  const byName = new Intl.Collator("en", {sensitivity: "base"});
+  const sorted = data.functions.slice().sort((a, b) =>
+    data.levels[a.id] - data.levels[b.id] || byName.compare(a.name, b.name) || a.id.localeCompare(b.id, "en"));
+  const names = new Map(sorted.map(fn => [fn.id, fn.name]));
+  let visible = new Set(), selected = null, results = [], active = -1;
+  let open = false, query = "";
+
+  function matchesName(name, word) {
+    let offset = 0;
+    for (const char of word) {
+      const index = name.indexOf(char, offset);
+      if (index === -1) return false;
+      offset = index + char.length;
+    }
+    return true;
+  }
+
+  function markActive(index, scroll = false) {
+    if (active >= 0) list.children[active]?.setAttribute("aria-selected", "false");
+    active = index;
+    const row = list.children[active];
+    if (!row) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    row.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", row.id);
+    if (scroll) row.scrollIntoView({block:"nearest"});
+  }
+
+  function renderResults() {
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    results = sorted.filter(fn => visible.has(fn.id) && words.every(word => matchesName(fn.name.toLowerCase(), word)));
+    active = -1;
+    list.replaceChildren();
+    list.scrollTop = 0;
+    if (!results.length) {
+      const empty = document.createElement("div");
+      empty.className = "picker-empty";
+      empty.textContent = "没有匹配函数";
+      list.appendChild(empty);
+    }
+    results.forEach((fn, index) => {
+      const row = document.createElement("div");
+      row.id = "space-option-" + index;
+      row.className = "picker-option";
+      row.dataset.id = fn.id;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", "false");
+      const name = document.createElement("span");
+      name.textContent = fn.name;
+      const level = document.createElement("span");
+      level.className = "picker-level";
+      level.textContent = "第 " + (data.levels[fn.id] + 1) + " 层";
+      row.appendChild(name);
+      row.appendChild(level);
+      list.appendChild(row);
+    });
+    markActive(words.length && results.length ? 0 : -1);
+  }
+
+  function setOpen(next) {
+    open = next;
+    list.hidden = !open;
+    input.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+
+  function show() {
+    if (open) return;
+    query = "";
+    input.value = "";
+    setOpen(true);
+    renderResults();
+  }
+
+  function writeSelection() { input.value = visible.has(selected) ? names.get(selected) : ""; }
+  function close() {
+    setOpen(false);
+    input.removeAttribute("aria-activedescendant");
+    writeSelection();
+  }
+  function choose(id) {
+    if (!visible.has(id)) return;
+    close();
+    onSelect(id);
+  }
+
+  input.addEventListener("focus", show);
+  input.addEventListener("click", show);
+  input.addEventListener("blur", close);
+  input.addEventListener("input", () => {
+    query = input.value;
+    setOpen(true);
+    renderResults();
+  });
+  input.addEventListener("keydown", ev => {
+    if (ev.isComposing) return;
+    if (ev.key === "Escape" && open) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close();
+    } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      show();
+      if (!results.length) return;
+      const next = ev.key === "ArrowDown" ? Math.min(active + 1, results.length - 1) :
+        active < 0 ? results.length - 1 : Math.max(0, active - 1);
+      markActive(next, true);
+    } else if (ev.key === "Enter" && open) {
+      ev.preventDefault();
+      choose(results[Math.max(0, active)]?.id);
+    }
+  });
+  toggle.addEventListener("mousedown", ev => ev.preventDefault());
+  toggle.addEventListener("click", () => {
+    if (open) close();
+    else { input.focus(); show(); }
+  });
+  list.addEventListener("mousedown", ev => {
+    if (ev.target.closest("[data-id]")) ev.preventDefault();
+  });
+  list.addEventListener("click", ev => {
+    const row = ev.target.closest("[data-id]");
+    if (row) choose(row.dataset.id);
+  });
+  return {
+    close,
+    update(id, allowed) {
+      selected = id;
+      if (allowed !== visible) {
+        visible = allowed;
+        if (open) renderResults();
+      }
+      if (!open) writeSelection();
+    },
+  };
+}
+
 function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return null;
 
-  const picker = document.getElementById("space-picker");
+  const picker = createFunctionPicker(data, onSelect);
   const focusButton = document.getElementById("space-focus");
   const gridButton = document.getElementById("space-grid");
   const status = document.getElementById("space-status");
-  const byName = new Intl.Collator("en", {sensitivity: "base"});
-  const pickerOrder = data.functions.slice().sort((a, b) =>
-    data.levels[a.id] - data.levels[b.id] || byName.compare(a.name, b.name) || a.id.localeCompare(b.id, "en"));
+  const hoverName = document.getElementById("space-hover-name");
   const tiers = Array.from({length: Math.max(...Object.values(data.levels)) + 1}, () => []);
   const nodes = new Map();
   for (const fn of data.functions) {
@@ -361,6 +527,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.fillRect(left, box.y, w, box.h);
     ctx.fillStyle = color;
     ctx.fillText(text, left + 6, box.y + 13);
+    return left + w <= width;
   }
 
   const selectionFont = "600 15px system-ui, sans-serif";
@@ -385,7 +552,8 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     if (x < 0 || x > width || y < 0 || y > height || width < 40 || height < 26) return;
     // Reserve the bold width so hovering over a label cannot move its hit area.
     ctx.font = neighborHoverFont;
-    const text = fitName(nodes.get(key).fn.name, width - 22);
+    const name = nodes.get(key).fn.name;
+    const text = fitName(name, width - 22);
     const w = Math.ceil(ctx.measureText(text).width) + 16;
     const h = 24;
     const middle = clamp(y - h / 2, 2, height - h - 2);
@@ -415,6 +583,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.fillStyle = colors["neighbor-ink"];
     ctx.font = key === hovered ? neighborHoverFont : neighborFont;
     ctx.fillText(text, box.x + 8, box.y + 17);
+    return text === name;
   }
 
   function placeSelection(text, [x,y]) {
@@ -448,6 +617,21 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.font = id === hovered ? selectionHoverFont : selectionFont;
     ctx.fillStyle = colors["selection-text"];
     ctx.fillText(tag.text, tag.x + 11, tag.y + 20);
+  }
+
+  function showHoverName(hit) {
+    hoverName.hidden = true;
+    if (!hit) return;
+    const [x,y] = hit.point;
+    if (x < 0 || x > width || y < 0 || y > height) return;
+    hoverName.textContent = nodes.get(hit.key).fn.name;
+    hoverName.style.maxWidth = Math.max(0, Math.min(320, width - 8)) + "px";
+    hoverName.hidden = false;
+    const box = hoverName.getBoundingClientRect();
+    const left = clamp(x + 12, 4, Math.max(4, width - box.width - 4));
+    const top = clamp(y >= box.height + 16 ? y - box.height - 12 : y + 12, 4, Math.max(4, height - box.height - 4));
+    hoverName.style.left = canvas.offsetLeft + left + "px";
+    hoverName.style.top = canvas.offsetTop + top + "px";
   }
 
   function draw() {
@@ -522,13 +706,17 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     const current = projected.find(point => point.key === id);
     const tag = current && placeSelection(nodes.get(id).fn.name, current.point);
     const boxes = tag ? [tag] : [];
+    let hasHoverLabel = current?.key === hovered && tag?.text === nodes.get(hovered)?.fn.name;
     for (const {key, point} of projected) {
-      if (key !== id && neighbors.has(key)) labelNeighbor(key, point, boxes);
+      if (key === id || !neighbors.has(key)) continue;
+      const complete = labelNeighbor(key, point, boxes);
+      if (key === hovered) hasHoverLabel = complete;
     }
     for (const {key, point} of projected) {
       if (!id && (visible.size <= 20 || key === hovered)) {
         ctx.font = key === hovered ? "700 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
-        label(nodes.get(key).fn.name, point, colors.ink, boxes);
+        const complete = label(nodes.get(key).fn.name, point, colors.ink, boxes);
+        if (key === hovered) hasHoverLabel = complete;
       }
     }
     if (!id && zoom >= 1.8 && visible.size > 20) {
@@ -539,6 +727,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
       }
     }
     if (current) drawSelection(current.point, tag);
+    showHoverName(!hasHoverLabel && hovered !== null ? projected.find(node => node.key === hovered) : null);
     hitNodes = projected;
   }
 
@@ -567,7 +756,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   }
 
   function updateSelection() {
-    picker.value = visible.has(id) ? id : "";
+    picker.update(id, visible);
     focusButton.disabled = !visible.has(id);
     focusButton.setAttribute("aria-pressed", String(focus));
     focusButton.textContent = focus ? "显示全量连线" : "仅看选中函数";
@@ -578,18 +767,6 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   function refresh() {
     visible = new Set(data.functions.filter(matches).map(fn => fn.id));
     permitted = edges.filter(({edge}) => visible.has(edge.s) && visible.has(edge.t));
-    picker.replaceChildren();
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = visible.size ? "定位函数…" : "没有匹配函数";
-    picker.appendChild(placeholder);
-    for (const fn of pickerOrder) {
-      if (!visible.has(fn.id)) continue;
-      const option = document.createElement("option");
-      option.value = fn.id;
-      option.textContent = fn.name + " · 第 " + (data.levels[fn.id] + 1) + " 层";
-      picker.appendChild(option);
-    }
     if (!visible.has(id)) focus = false;
     updateSelection();
     resize();
@@ -636,6 +813,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   function setHovered(key) {
     if (hovered === key) return;
     hovered = key;
+    if (key === null) hoverName.hidden = true;
     canvas.classList.toggle("node-hit", key !== null);
     schedule();
   }
@@ -658,7 +836,6 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     }
   }
 
-  picker.addEventListener("change", () => { if (picker.value) onSelect(picker.value); });
   gridButton.addEventListener("click", () => {
     showGrid = !showGrid;
     gridButton.setAttribute("aria-pressed", String(showGrid));
@@ -730,6 +907,10 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
 
   return {
     refresh,
+    deactivate() {
+      setHovered(null);
+      picker.close();
+    },
     recolor() {
       colors = readColors();
       schedule();
@@ -1275,9 +1456,12 @@ function setView(view){
     }
   }
   if (is3d) space.refresh();
-  else if (!opened2d) {
-    opened2d = true;
-    if (!selected) select(firstFn.id);
+  else {
+    space?.deactivate();
+    if (!opened2d) {
+      opened2d = true;
+      if (!selected) select(firstFn.id);
+    }
   }
 }
 

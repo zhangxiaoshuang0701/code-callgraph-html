@@ -1,15 +1,156 @@
 /* Embedded by render_html.py. Both graph views use the same functions and call edges. */
+function createFunctionPicker(data, onSelect) {
+  const input = document.getElementById("space-picker");
+  const toggle = document.getElementById("space-picker-toggle");
+  const list = document.getElementById("space-picker-results");
+  const byName = new Intl.Collator("en", {sensitivity: "base"});
+  const sorted = data.functions.slice().sort((a, b) =>
+    data.levels[a.id] - data.levels[b.id] || byName.compare(a.name, b.name) || a.id.localeCompare(b.id, "en"));
+  const names = new Map(sorted.map(fn => [fn.id, fn.name]));
+  let visible = new Set(), selected = null, results = [], active = -1;
+  let open = false, query = "";
+
+  function matchesName(name, word) {
+    let offset = 0;
+    for (const char of word) {
+      const index = name.indexOf(char, offset);
+      if (index === -1) return false;
+      offset = index + char.length;
+    }
+    return true;
+  }
+
+  function markActive(index, scroll = false) {
+    if (active >= 0) list.children[active]?.setAttribute("aria-selected", "false");
+    active = index;
+    const row = list.children[active];
+    if (!row) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    row.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", row.id);
+    if (scroll) row.scrollIntoView({block:"nearest"});
+  }
+
+  function renderResults() {
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    results = sorted.filter(fn => visible.has(fn.id) && words.every(word => matchesName(fn.name.toLowerCase(), word)));
+    active = -1;
+    list.replaceChildren();
+    list.scrollTop = 0;
+    if (!results.length) {
+      const empty = document.createElement("div");
+      empty.className = "picker-empty";
+      empty.textContent = "没有匹配函数";
+      list.appendChild(empty);
+    }
+    results.forEach((fn, index) => {
+      const row = document.createElement("div");
+      row.id = "space-option-" + index;
+      row.className = "picker-option";
+      row.dataset.id = fn.id;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", "false");
+      const name = document.createElement("span");
+      name.textContent = fn.name;
+      const level = document.createElement("span");
+      level.className = "picker-level";
+      level.textContent = "第 " + (data.levels[fn.id] + 1) + " 层";
+      row.appendChild(name);
+      row.appendChild(level);
+      list.appendChild(row);
+    });
+    markActive(words.length && results.length ? 0 : -1);
+  }
+
+  function setOpen(next) {
+    open = next;
+    list.hidden = !open;
+    input.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+
+  function show() {
+    if (open) return;
+    query = "";
+    input.value = "";
+    setOpen(true);
+    renderResults();
+  }
+
+  function writeSelection() { input.value = visible.has(selected) ? names.get(selected) : ""; }
+  function close() {
+    setOpen(false);
+    input.removeAttribute("aria-activedescendant");
+    writeSelection();
+  }
+  function choose(id) {
+    if (!visible.has(id)) return;
+    close();
+    onSelect(id);
+  }
+
+  input.addEventListener("focus", show);
+  input.addEventListener("click", show);
+  input.addEventListener("blur", close);
+  input.addEventListener("input", () => {
+    query = input.value;
+    setOpen(true);
+    renderResults();
+  });
+  input.addEventListener("keydown", ev => {
+    if (ev.isComposing) return;
+    if (ev.key === "Escape" && open) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close();
+    } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      show();
+      if (!results.length) return;
+      const next = ev.key === "ArrowDown" ? Math.min(active + 1, results.length - 1) :
+        active < 0 ? results.length - 1 : Math.max(0, active - 1);
+      markActive(next, true);
+    } else if (ev.key === "Enter" && open) {
+      ev.preventDefault();
+      choose(results[Math.max(0, active)]?.id);
+    }
+  });
+  toggle.addEventListener("mousedown", ev => ev.preventDefault());
+  toggle.addEventListener("click", () => {
+    if (open) close();
+    else { input.focus(); show(); }
+  });
+  list.addEventListener("mousedown", ev => {
+    if (ev.target.closest("[data-id]")) ev.preventDefault();
+  });
+  list.addEventListener("click", ev => {
+    const row = ev.target.closest("[data-id]");
+    if (row) choose(row.dataset.id);
+  });
+  return {
+    close,
+    update(id, allowed) {
+      selected = id;
+      if (allowed !== visible) {
+        visible = allowed;
+        if (open) renderResults();
+      }
+      if (!open) writeSelection();
+    },
+  };
+}
+
 function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return null;
 
-  const picker = document.getElementById("space-picker");
+  const picker = createFunctionPicker(data, onSelect);
   const focusButton = document.getElementById("space-focus");
   const gridButton = document.getElementById("space-grid");
   const status = document.getElementById("space-status");
-  const byName = new Intl.Collator("en", {sensitivity: "base"});
-  const pickerOrder = data.functions.slice().sort((a, b) =>
-    data.levels[a.id] - data.levels[b.id] || byName.compare(a.name, b.name) || a.id.localeCompare(b.id, "en"));
+  const hoverName = document.getElementById("space-hover-name");
   const tiers = Array.from({length: Math.max(...Object.values(data.levels)) + 1}, () => []);
   const nodes = new Map();
   for (const fn of data.functions) {
@@ -152,6 +293,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.fillRect(left, box.y, w, box.h);
     ctx.fillStyle = color;
     ctx.fillText(text, left + 6, box.y + 13);
+    return left + w <= width;
   }
 
   const selectionFont = "600 15px system-ui, sans-serif";
@@ -176,7 +318,8 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     if (x < 0 || x > width || y < 0 || y > height || width < 40 || height < 26) return;
     // Reserve the bold width so hovering over a label cannot move its hit area.
     ctx.font = neighborHoverFont;
-    const text = fitName(nodes.get(key).fn.name, width - 22);
+    const name = nodes.get(key).fn.name;
+    const text = fitName(name, width - 22);
     const w = Math.ceil(ctx.measureText(text).width) + 16;
     const h = 24;
     const middle = clamp(y - h / 2, 2, height - h - 2);
@@ -206,6 +349,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.fillStyle = colors["neighbor-ink"];
     ctx.font = key === hovered ? neighborHoverFont : neighborFont;
     ctx.fillText(text, box.x + 8, box.y + 17);
+    return text === name;
   }
 
   function placeSelection(text, [x,y]) {
@@ -239,6 +383,21 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     ctx.font = id === hovered ? selectionHoverFont : selectionFont;
     ctx.fillStyle = colors["selection-text"];
     ctx.fillText(tag.text, tag.x + 11, tag.y + 20);
+  }
+
+  function showHoverName(hit) {
+    hoverName.hidden = true;
+    if (!hit) return;
+    const [x,y] = hit.point;
+    if (x < 0 || x > width || y < 0 || y > height) return;
+    hoverName.textContent = nodes.get(hit.key).fn.name;
+    hoverName.style.maxWidth = Math.max(0, Math.min(320, width - 8)) + "px";
+    hoverName.hidden = false;
+    const box = hoverName.getBoundingClientRect();
+    const left = clamp(x + 12, 4, Math.max(4, width - box.width - 4));
+    const top = clamp(y >= box.height + 16 ? y - box.height - 12 : y + 12, 4, Math.max(4, height - box.height - 4));
+    hoverName.style.left = canvas.offsetLeft + left + "px";
+    hoverName.style.top = canvas.offsetTop + top + "px";
   }
 
   function draw() {
@@ -313,13 +472,17 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     const current = projected.find(point => point.key === id);
     const tag = current && placeSelection(nodes.get(id).fn.name, current.point);
     const boxes = tag ? [tag] : [];
+    let hasHoverLabel = current?.key === hovered && tag?.text === nodes.get(hovered)?.fn.name;
     for (const {key, point} of projected) {
-      if (key !== id && neighbors.has(key)) labelNeighbor(key, point, boxes);
+      if (key === id || !neighbors.has(key)) continue;
+      const complete = labelNeighbor(key, point, boxes);
+      if (key === hovered) hasHoverLabel = complete;
     }
     for (const {key, point} of projected) {
       if (!id && (visible.size <= 20 || key === hovered)) {
         ctx.font = key === hovered ? "700 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
-        label(nodes.get(key).fn.name, point, colors.ink, boxes);
+        const complete = label(nodes.get(key).fn.name, point, colors.ink, boxes);
+        if (key === hovered) hasHoverLabel = complete;
       }
     }
     if (!id && zoom >= 1.8 && visible.size > 20) {
@@ -330,6 +493,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
       }
     }
     if (current) drawSelection(current.point, tag);
+    showHoverName(!hasHoverLabel && hovered !== null ? projected.find(node => node.key === hovered) : null);
     hitNodes = projected;
   }
 
@@ -358,7 +522,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   }
 
   function updateSelection() {
-    picker.value = visible.has(id) ? id : "";
+    picker.update(id, visible);
     focusButton.disabled = !visible.has(id);
     focusButton.setAttribute("aria-pressed", String(focus));
     focusButton.textContent = focus ? "显示全量连线" : "仅看选中函数";
@@ -369,18 +533,6 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   function refresh() {
     visible = new Set(data.functions.filter(matches).map(fn => fn.id));
     permitted = edges.filter(({edge}) => visible.has(edge.s) && visible.has(edge.t));
-    picker.replaceChildren();
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = visible.size ? "定位函数…" : "没有匹配函数";
-    picker.appendChild(placeholder);
-    for (const fn of pickerOrder) {
-      if (!visible.has(fn.id)) continue;
-      const option = document.createElement("option");
-      option.value = fn.id;
-      option.textContent = fn.name + " · 第 " + (data.levels[fn.id] + 1) + " 层";
-      picker.appendChild(option);
-    }
     if (!visible.has(id)) focus = false;
     updateSelection();
     resize();
@@ -427,6 +579,7 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
   function setHovered(key) {
     if (hovered === key) return;
     hovered = key;
+    if (key === null) hoverName.hidden = true;
     canvas.classList.toggle("node-hit", key !== null);
     schedule();
   }
@@ -449,7 +602,6 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     }
   }
 
-  picker.addEventListener("change", () => { if (picker.value) onSelect(picker.value); });
   gridButton.addEventListener("click", () => {
     showGrid = !showGrid;
     gridButton.setAttribute("aria-pressed", String(showGrid));
@@ -521,6 +673,10 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
 
   return {
     refresh,
+    deactivate() {
+      setHovered(null);
+      picker.close();
+    },
     recolor() {
       colors = readColors();
       schedule();

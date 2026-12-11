@@ -17,7 +17,9 @@ function el(tag) {
       contains(name){ return classes.has(name); },
     },
     setAttribute(name, value){ attributes.set(name, String(value)); },
+    removeAttribute(name){ attributes.delete(name); },
     setPointerCapture(){},
+    scrollIntoView(){},
     getAttribute(name){ return attributes.get(name) ?? null; },
     hasAttribute(name){ return attributes.has(name); },
     toggleAttribute(name, force){
@@ -39,8 +41,10 @@ let strokes = 0;
 let firstPoint = null;
 let pathStart = null;
 let paintedLabels = [];
+let backgroundNodes = [];
 const context = {
-  setTransform(){}, clearRect(){}, beginPath(){}, lineTo(){}, arc(){}, fill(){},
+  setTransform(){}, clearRect(){}, beginPath(){}, lineTo(){}, fill(){},
+  arc(x,y,r){ if (r === 2.4) backgroundNodes.push([x,y]); },
   setLineDash(){}, fillRect(){}, roundRect(){},
   fillText(text, x, y){
     paintedLabels.push({text, x, y, font: this.font, color: this.fillStyle, pathStart});
@@ -53,7 +57,8 @@ const context = {
   },
   stroke(){ strokes++; },
 };
-cache['graph-3d'] = {...el('canvas'), getContext: () => context};
+cache['graph-3d'] = {...el('canvas'), offsetLeft: 0, offsetTop: 0, getContext: () => context};
+cache['space-hover-name'] = {...el('div'), hidden:true, getBoundingClientRect: () => ({width:110,height:28})};
 const documentRoot = el('html');
 documentRoot.style.setProperty = () => {};
 global.document = {
@@ -85,8 +90,9 @@ function drawFrame(){
   firstPoint = null;
   strokes = 0;
   paintedLabels = [];
+  backgroundNodes = [];
   while (frames.length) frames.shift()();
-  return {strokes, firstPoint, paintedLabels};
+  return {strokes, firstPoint, paintedLabels, backgroundNodes};
 }
 
 try {
@@ -112,17 +118,22 @@ try {
     get('view-3d').listeners.click();
     assert(!get('graph-3d').hidden && get('graph').hasAttribute('hidden'));
     const picker = get('space-picker');
-    assert.equal(picker.children.length, DATA.functions.length + 1);
-    assert.equal(picker.children[0].value, '');
-    const options = picker.children.slice(1);
-    assert.equal(new Set(options.map(option => option.value)).size, DATA.functions.length);
+    const list = get('space-picker-results');
+    picker.listeners.focus();
+    const options = list.children.slice();
+    assert.equal(options.length, DATA.functions.length);
+    assert.equal(new Set(options.map(option => option.dataset.id)).size, DATA.functions.length);
     for (let i = 1; i < options.length; i++) {
-      const previous = options[i-1].value;
-      const current = options[i].value;
+      const previous = options[i-1].dataset.id;
+      const current = options[i].dataset.id;
       const tierDifference = DATA.levels[current] - DATA.levels[previous];
       assert(tierDifference > 0 || (tierDifference === 0 &&
         FUNCS[previous].name.localeCompare(FUNCS[current].name, 'en', {sensitivity:'base'}) <= 0));
     }
+    picker.value = '___unmatched_function___';
+    picker.listeners.input();
+    assert.equal(list.children[0].textContent, '没有匹配函数');
+    picker.listeners.blur();
     const initial = drawFrame();
     assert(initial.strokes >= DATA.edges.length);
     const grid = get('space-grid');
@@ -162,6 +173,19 @@ try {
     get('space-reset').listeners.click();
     assert.deepEqual(drawFrame().firstPoint, initial.firstPoint);
     const canvas = get('graph-3d');
+    const tooltip = get('space-hover-name');
+    if (initial.backgroundNodes.length) {
+      for (const [clientX,clientY] of initial.backgroundNodes) {
+        canvas.listeners.pointermove({clientX,clientY});
+        drawFrame();
+        if (!tooltip.hidden) break;
+      }
+      assert(!tooltip.hidden);
+      assert(DATA.functions.some(fn => fn.name === tooltip.textContent));
+      canvas.listeners.pointerleave();
+      assert(tooltip.hidden);
+      drawFrame();
+    }
     let beforeZoom = initial.firstPoint;
     const relatedLabel = initial.paintedLabels.find(label =>
       label.color === palette['--neighbor-ink'] && directNames.has(label.text));
@@ -180,7 +204,7 @@ try {
       canvas.listeners.pointerdown(pointer);
       canvas.listeners.pointerup({...pointer, type:'pointerup'});
       assert.equal(selected, related.id);
-      assert.equal(picker.value, related.id);
+      assert.equal(picker.value, related.name);
       assert(get('panel').classList.contains('open'));
       beforeZoom = drawFrame().firstPoint;
     }
@@ -197,9 +221,12 @@ try {
     assert.deepEqual(drawFrame().firstPoint, beforeZoom);
 
     for (const fn of DATA.functions) {
-      picker.value = fn.id;
-      picker.listeners.change();
+      picker.listeners.focus();
+      const row = list.children.find(option => option.dataset.id === fn.id);
+      assert(row);
+      list.listeners.click({target: {closest: () => row}});
       assert.equal(selected, fn.id);
+      assert.equal(picker.value, fn.name);
       assert(get('panel').classList.contains('open'));
       assert(get('panelInner').innerHTML.includes('源码（实际文件'));
     }
@@ -214,7 +241,8 @@ try {
       assert(drawFrame().strokes < changedFrame.strokes);
     }
     get('search').listeners.input({target: {value: '___unmatched_function___'}});
-    assert.equal(picker.children.length, 1);
+    picker.listeners.focus();
+    assert.equal(list.children[0].textContent, '没有匹配函数');
     get('view-2d').listeners.click();
     assert(get('graph-3d').hidden && !get('graph').hasAttribute('hidden'));
     assert.equal(selected, DATA.functions.at(-1).id);
