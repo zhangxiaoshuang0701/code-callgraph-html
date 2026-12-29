@@ -220,6 +220,7 @@ try {
     get('space-reset').listeners.click();
     assert.deepEqual(drawFrame().firstPoint, beforeZoom);
 
+    let sawDetailedContract = false;
     for (const fn of DATA.functions) {
       picker.listeners.focus();
       const row = list.children.find(option => option.dataset.id === fn.id);
@@ -229,6 +230,54 @@ try {
       assert.equal(picker.value, fn.name);
       assert(get('panel').classList.contains('open'));
       assert(get('panelInner').innerHTML.includes('源码（实际文件'));
+      if ((fn.params || []).some(p => p && !Array.isArray(p))) {
+        sawDetailedContract = true;
+        assert(get('panelInner').innerHTML.includes('入参 / 隐式输入详解'));
+        assert(get('panelInner').innerHTML.includes('变量词典'));
+        assert(get('panelInner').innerHTML.includes('class="arg-card"'));
+        assert(get('panelInner').innerHTML.includes('class="var-card"'));
+        assert(!get('panelInner').innerHTML.includes('[[fn:'));
+        assert(!get('panelInner').innerHTML.includes('[[var:'));
+        if ((fn.variables || []).length) assert(get('panelInner').innerHTML.includes('class="var-ref"'));
+      }
+    }
+    if (DATA.function_notes && DATA.function_notes.length) {
+      assert(sawDetailedContract, 'function_notes require schema-v2 detail cards');
+      assert(get('panelInner').innerHTML.includes('class="fn-note"'));
+      assert(get('panelInner').innerHTML.includes('非节点函数释义'));
+    }
+    if (sawDetailedContract && (FUNCS[selected].variables || []).length) {
+      const varName = FUNCS[selected].variables[0].name;
+      const holder = get('panelInner'), panel = get('panel');
+      const card = {...el('div'), dataset:{varCard:varName}, offsetWidth:1};
+      let jumpedTo = null;
+      card.scrollIntoView = options => { jumpedTo = options; };
+      card.focus = () => {};
+      card.closest = selector => selector === 'details' ? {open:false} : null;
+      holder.querySelectorAll = selector => selector === '[data-var-card]' ? [card] : [];
+      const trigger = {...el('code'), dataset:{var:varName}};
+      trigger.closest = selector => selector === '.var-ref' ? trigger : null;
+      trigger.focus = () => {};
+      const backBar = get('varReturnBar'), backBtn = get('varBackBtn'), backLabel = get('varReturnLabel');
+      assert.equal(backBar.hidden, true);
+      panel.scrollTop = 137;
+      holder.onclick({target:trigger, preventDefault(){}});
+      assert.equal(jumpedTo.block, 'center');
+      assert(card.classList.contains('var-target'));
+      assert.equal(backBar.hidden, false);
+      assert(backLabel.textContent.includes(varName));
+      panel.scrollTop = 900;
+      backBtn.onclick();
+      assert.equal(panel.scrollTop, 137);
+      assert(!card.classList.contains('var-target'));
+      assert(trigger.classList.contains('var-origin'));
+      assert.equal(backBar.hidden, true);
+      panel.scrollTop = 210;
+      holder.onkeydown({target:trigger, key:'Enter', preventDefault(){}});
+      panel.scrollTop = 777;
+      backBtn.onclick();
+      assert.equal(panel.scrollTop, 210);
+      assert.equal(backBar.hidden, true);
     }
     const changedFrame = drawFrame();
     const changedLabel = changedFrame.paintedLabels.at(-1);

@@ -1,6 +1,7 @@
 {
   "title": "demo.py — 函数调用关系与实现说明",
   "source_file": "demo.py",
+  "schema_version": 2,
   "stats": {
     "functions": 4,
     "edges": 3,
@@ -28,16 +29,30 @@
         {
           "t": "清洗",
           "l": "L3",
-          "d": "调用 clean(data) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 data 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"
+          "d": "调用 clean([[var:data]]) 过滤掉不大于 1 的元素，返回新列表。clean 不修改原列表，所以 main 里 [[var:data]] 仍保留原始内容，便于对照；过滤条件是示例，实际项目按业务规则改。"
         },
         {
           "t": "保存",
           "l": "L4",
-          "d": "调用 save(cleaned) 输出结果。示例里是 print，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"
+          "d": "调用 save([[var:cleaned]]) 输出结果。示例里是 [[fn:print]]，真实项目里应换成写文件或入库；调用位置不变，仍然放在链路末尾，保证只输出处理后的数据。"
         }
       ],
       "pseudocode": "data = load()\ncleaned = clean(data)\nsave(cleaned)",
       "params": [],
+      "variables": [
+        {
+          "name": "data",
+          "scope": "局部变量",
+          "type": "list[int]",
+          "meaning": "load 返回的原始整数列表 [1, 2, 3]；只作为 clean 的实参，后续不再改写，可与清洗结果对照。"
+        },
+        {
+          "name": "cleaned",
+          "scope": "局部变量",
+          "type": "list[int]",
+          "meaning": "clean(data) 返回的新列表，只保留大于 1 的元素；保存步骤输出它，原 data 不受影响。"
+        }
+      ],
       "tradeoffs": "入口只做编排，不承载具体逻辑，便于替换任一步骤。",
       "gotchas": [
         "任一子步骤抛错都会中断后续步骤。"
@@ -71,6 +86,7 @@
       ],
       "pseudocode": "return [1, 2, 3]",
       "params": [],
+      "variables": [],
       "tradeoffs": "示例用常量，避免依赖外部文件，方便直接运行。",
       "gotchas": [
         "换真实数据源时要处理 IO 异常。"
@@ -97,16 +113,32 @@
         {
           "t": "过滤",
           "l": "L12",
-          "d": "用列表推导式保留 x > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；items 含不可比较类型时这里会抛 TypeError。"
+          "d": "用列表推导式保留 [[var:x]] > 1 的元素，返回新列表而不是原地修改。没有副作用意味着调用方可以安全地复用原列表；[[var:items]] 含不可比较类型时这里会抛 TypeError。"
         }
       ],
       "pseudocode": "return [x for x in items if x > 1]",
       "params": [
-        [
-          "items",
-          "可迭代对象",
-          "被过滤的输入"
-        ]
+        {
+          "name": "items",
+          "type": "可迭代对象，元素必须可与整数 1 比较",
+          "default": "必填，由 main 把 data 作为位置实参传入",
+          "meaning": "待过滤的数据序列；列表推导式逐项读取它，不修改原对象。",
+          "notes": "只读；含有不能与 1 比较的元素时抛 TypeError，返回新列表。"
+        }
+      ],
+      "variables": [
+        {
+          "name": "items",
+          "scope": "函数参数",
+          "type": "可迭代对象",
+          "meaning": "clean 接收的输入序列；for 子句逐个遍历它，退出后仍由 main 的 data 引用原列表。"
+        },
+        {
+          "name": "x",
+          "scope": "推导式变量（局部）",
+          "type": "items 的当前元素",
+          "meaning": "列表推导式当前轮取出的元素；条件 x > 1 为真时把它放进新列表，不修改 items。"
+        }
       ],
       "tradeoffs": "返回新列表而不是原地修改，避免副作用。",
       "gotchas": [
@@ -127,23 +159,33 @@
       "end": 16,
       "kind": "util",
       "short": "输出结果",
-      "role": "演示输出步骤，示例里直接 print。",
+      "role": "演示输出步骤，示例里直接调用 [[fn:print]]。",
       "io": "输入：items<br>输出：无<br>副作用：打印到 stdout",
       "where": "调用链最后一步。",
       "steps": [
         {
           "t": "打印",
           "l": "L16",
-          "d": "调用 print 输出结果。示例用 print 是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"
+          "d": "调用 [[fn:print]] 输出 [[var:items]]。示例用它是为了零依赖；真实实现通常写文件或入库，并且要考虑失败重试——这是链路最后一步，失败意味着整批数据白处理。"
         }
       ],
       "pseudocode": "print(items)",
       "params": [
-        [
-          "items",
-          "任意",
-          "要输出的对象"
-        ]
+        {
+          "name": "items",
+          "type": "任意 Python 对象",
+          "default": "必填，由 main 把 cleaned 作为位置实参传入",
+          "meaning": "要打印的输出对象；这里通常是 clean 返回的 list[int]。",
+          "notes": "只读地转成字符串写到 stdout；没有返回值，真实 I/O 可能因流关闭或编码失败抛异常。"
+        }
+      ],
+      "variables": [
+        {
+          "name": "items",
+          "scope": "函数参数",
+          "type": "任意 Python 对象",
+          "meaning": "save 收到的输出对象（这里是 cleaned 列表）；作为 print 的实参，不在这里修改或返回。"
+        }
       ],
       "tradeoffs": "示例用 print 减少依赖。",
       "gotchas": [
@@ -153,8 +195,18 @@
         "main"
       ],
       "down": [],
-      "external": "内置 print",
+      "external": "[[fn:print]]",
       "exc": "无。"
+    }
+  ],
+  "non_node_functions": [
+    {
+      "key": "print",
+      "label": "print(items)",
+      "role": "Python 内置输出函数：把传入对象转成字符串写到标准输出 sys.stdout 并追加换行，返回 None；唯一的副作用是 I/O，不修改 items。",
+      "match": [
+        "print("
+      ]
     }
   ],
   "edges": [

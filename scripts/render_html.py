@@ -28,6 +28,7 @@ Spec schema:
 """
 import json
 import math
+import re
 import sys
 from collections import defaultdict, deque
 from html import escape
@@ -283,6 +284,31 @@ pre.pseudo{background:var(--tint);color:var(--brand);border:1px solid var(--bord
 table{border-collapse:collapse;width:100%;font-size:12.5px}
 th,td{border:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
 th{background:var(--tint);color:var(--brand);font-weight:600}
+.entity-note{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.arg-card,.var-card,.fn-note{border:1px solid var(--border);border-left:3px solid var(--accent);
+  border-radius:6px;padding:7px 9px;margin:7px 0;background:var(--graph-bg)}
+.entity-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.entity-head code{font-weight:600;color:var(--brand)}
+.meta-pill{display:inline-block;border:1px solid var(--border);background:var(--tint);
+  border-radius:999px;padding:0 7px;color:var(--muted);font-size:11px;line-height:1.65}
+.entity-line{margin:3px 0;overflow-wrap:anywhere}
+.entity-line b{color:var(--brand)}
+.fn-note .fn-role{margin-top:3px;color:var(--ink)}
+.var-ref{cursor:pointer;color:var(--link);font-weight:600;text-decoration:underline dotted var(--accent);
+  text-underline-offset:2px;border-radius:3px}
+.var-ref:hover,.var-ref:focus-visible{background:var(--tint);outline:1px solid var(--accent);outline-offset:1px}
+.var-origin{background:var(--tint);box-shadow:0 0 0 2px var(--accent)}
+.var-card{scroll-margin-top:56px}
+.var-card.var-target{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint);
+  animation:varTargetPulse 1.1s ease-out}
+@keyframes varTargetPulse{from{background:var(--tint)}to{background:var(--graph-bg)}}
+.var-return-bar{position:sticky;top:-1px;z-index:12;display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  margin:0 0 8px;padding:6px 8px;border:1px solid var(--accent);border-radius:7px;
+  background:var(--card);box-shadow:0 2px 8px var(--tint);font-size:12px;color:var(--brand)}
+.var-return-bar button{border:1px solid var(--accent);border-radius:5px;background:var(--tint);
+  color:var(--brand);padding:3px 9px;cursor:pointer;font-weight:600}
+.var-return-bar button:hover,.var-return-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#varReturnLabel{overflow-wrap:anywhere;color:var(--muted)}
 .links a{color:var(--link);text-decoration:none;border-bottom:1px dashed var(--neighbor-border);
   cursor:pointer;margin-right:8px}
 .links a:hover{color:var(--brand)}
@@ -566,8 +592,108 @@ function renderRange(f, ranges){
   return {html: out.join(""), count: seen.size};
 }
 
+const FN_NOTES = new Map((DATA.function_notes || []).map(note => [note.key, note]));
+const FN_REF_RE = /\[\[fn:([^\]]+)\]\]/g;
+const VAR_REF_RE = /\[\[var:([^\]]+)\]\]/g;
+const CODE_SPAN_RE = /<code>([\s\S]*?)<\/code>/g;
+let varJumpStack = [];
+
+function decodeCodeEntities(s){
+  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+}
+
+function hasFunctionNeedle(text, needle){
+  const tail = /[A-Za-z0-9_]$/.test(needle) ? "(?![A-Za-z0-9_])" : "";
+  return new RegExp("(?<![A-Za-z0-9_.])" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + tail).test(text);
+}
+
+/* A token is authored as [[fn:key]]. It expands to the function name followed
+   immediately by a detailed parenthetical, and records why the drawer needs
+   the corresponding non-node function dictionary entry. */
+function expandFnRefs(text, used){
+  return String(text || "").replace(FN_REF_RE, (whole, rawKey) => {
+    const key = rawKey.trim(), note = FN_NOTES.get(key);
+    if (!note) return `<code>${esc(key)}</code>`;
+    const first = !used.has(key);
+    used.add(key);
+    return `<code>${esc(note.label || key)}</code>` +
+      (first ? `（${esc(note.role || "")}）` : "");
+  });
+}
+
+/* In rich prose, <code>call(...)</code> is enough: the first matching use of
+   each registered non-node function inside one drawer gets its explanation in
+   parentheses. Later mentions stay concise because the first explanation and
+   the dedicated dictionary block are still in the same drawer. */
+function annotateCodeSpans(text, used){
+  return String(text || "").replace(CODE_SPAN_RE, (whole, inner, offset, source) => {
+    const plain = decodeCodeEntities(inner.replace(/<[^>]*>/g, ""));
+    const additions = [];
+    FN_NOTES.forEach((note, key) => {
+      if (used.has(key)) return;
+      const needles = [...new Set([key, ...(note.match || [])])];
+      if (!needles.some(needle => hasFunctionNeedle(plain, needle))) return;
+      used.add(key);
+      additions.push(`${note.label || key}：${note.role || ""}`);
+    });
+    return whole + (additions.length ? `（${esc(additions.join("；"))}）` : "");
+  });
+}
+
 function renderPanel(f){
   const inner = document.getElementById("panelInner");
+  varJumpStack = [];
+  const usedFnKeys = new Set();
+  const varNames = new Set((f.variables || []).map(v => v.name));
+  const varRef = name => `<code class="var-ref" role="link" tabindex="0" data-var="${esc(name)}"` +
+    ` title="点击查看变量 ${esc(name)} 的说明">${esc(name)}</code>`;
+  const expandVarRefs = html => String(html || "").replace(VAR_REF_RE, (whole, rawName) => {
+    const name = rawName.trim();
+    return varNames.has(name) ? varRef(name) : esc(rawName);
+  });
+  /* Besides explicit [[var:name]] tokens, a plain <code>tokens</code> span
+     whose whole content is a variable name becomes clickable automatically. */
+  const linkVarCodeSpans = html => String(html || "").replace(CODE_SPAN_RE, (whole, codeInner) => {
+    const plain = decodeCodeEntities(codeInner.replace(/<[^>]*>/g, "")).trim();
+    return varNames.has(plain) ? varRef(plain) : whole;
+  });
+  const prose = value => linkVarCodeSpans(
+    annotateCodeSpans(expandVarRefs(expandFnRefs(value || "", usedFnKeys)), usedFnKeys), varNames);
+  const entityText = value => linkVarCodeSpans(
+    expandVarRefs(expandFnRefs(esc(String(value ?? "")), usedFnKeys)), varNames);
+
+  const renderParams = rows => {
+    if (!rows || !rows.length) {
+      return `<div class="entity-note">没有显式入参或隐式输入；具体读取和副作用见上层「输入 / 输出 / 副作用」。</div>`;
+    }
+    if (rows.every(Array.isArray)) {
+      return `<div class="entity-note">旧版简表：参数、取值、说明。</div><table><tr><th>参数</th><th>取值</th><th>说明</th></tr>` +
+        rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${entityText(r[2])}</td></tr>`).join("") +
+        `</table>`;
+    }
+    const nameHtml = name => varNames.has(name) ? varRef(name) : `<code>${esc(name || "")}</code>`;
+    return rows.map(p => `<div class="arg-card"><div class="entity-head">${nameHtml(p.name || "")}` +
+      `<span class="meta-pill">${entityText(p.type || "类型未注明")}</span></div>` +
+      `<div class="entity-line"><b>默认值 / 来源：</b>${entityText(p.default || "未注明")}</div>` +
+      `<div class="entity-line"><b>含义：</b>${entityText(p.meaning || "")}</div>` +
+      `<div class="entity-line"><b>约束 / 备注：</b>${entityText(p.notes || "")}</div></div>`).join("");
+  };
+
+  const renderVariables = rows => {
+    if (!rows || !rows.length) return `<div class="entity-note">该函数没有局部变量、参数、闭包变量或引用的全局名称。</div>`;
+    return rows.map((v, index) => `<div class="var-card" id="var-card-${index}" data-var-card="${esc(v.name || "")}" tabindex="-1">` +
+      `<div class="entity-head"><code>${esc(v.name || "")}</code>` +
+      `<span class="meta-pill">${entityText(v.scope || "作用域未注明")}</span>` +
+      `<span class="meta-pill">${entityText(v.type || "类型未注明")}</span></div>` +
+      `<div class="entity-line"><b>变量含义：</b>${entityText(v.meaning || "")}</div></div>`).join("");
+  };
+
+  const role = prose(f.role);
+  const where = f.where ? prose(f.where) : "";
+  const io = prose(f.io);
+  const params = renderParams(f.params);
+  const variables = renderVariables(f.variables);
   const fsteps = (f.steps || []).map(s => {
     const ranges = parseRanges(s.l);
     let code = "";
@@ -580,36 +706,116 @@ function renderPanel(f){
       }
     }
     return `<div class="step"><div class="t">${esc(s.t)} <span class="l">[${esc(s.l||"")}]</span></div>` +
-           `<div class="d">${s.d}</div>${code}</div>`;
+           `<div class="d">${prose(s.d)}</div>${code}</div>`;
   }).join("");
-  const params = (f.params||[]).length ? `<table><tr><th>参数</th><th>取值</th><th>说明</th></tr>` +
-    f.params.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("") +
-    `</table>` : "";
   const pseudo = f.pseudocode ? `<details class="block" open><summary>核心流程伪代码</summary><div class="body"><pre class="pseudo"><code>${esc(f.pseudocode)}</code></pre></div></details>` : "";
-  const gotchas = (f.gotchas||[]).length ? `<ul class="tight">${f.gotchas.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>` : "";
+  const tradeoffs = prose(f.tradeoffs || "—");
+  const gotchas = (f.gotchas||[]).length ? `<ul class="tight">${f.gotchas.map(g=>`<li>${entityText(g)}</li>`).join("")}</ul>` : "";
+  const external = entityText(f.external || "—");
+  const exc = entityText(f.exc || "—");
+  const fnNoteCards = (DATA.function_notes || []).filter(note => usedFnKeys.has(note.key)).map(note =>
+    `<div class="fn-note"><div class="entity-head"><code>${esc(note.label || note.key)}</code></div>` +
+    `<div class="fn-role"><b>作用：</b>${esc(note.role || "")}</div></div>`).join("");
+  const fnNotes = fnNoteCards
+    ? `<details class="block" open><summary>非节点函数释义（当前抽屉引用）</summary><div class="body">${fnNoteCards}</div></details>` : "";
 
   inner.innerHTML = `
     <div class="panel-head"><h2>${esc(f.sig)}</h2><button class="close" id="closeBtn">关闭 ✕</button></div>
     <div class="loc">${esc(f.loc || "")}</div>
+    <div class="var-return-bar" id="varReturnBar" hidden>
+      <button id="varBackBtn" type="button">← 返回刚才位置</button>
+      <span id="varReturnLabel" aria-live="polite"></span>
+    </div>
     <div class="mini"><svg id="miniSvg"></svg></div>
-    <details class="block" open><summary>职责与定位</summary><div class="body role">${f.role}</div></details>
-    ${f.where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${f.where}</div></details>` : ""}
-    <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${f.io}</div></details>
+    <details class="block" open><summary>职责与定位</summary><div class="body role">${role}</div></details>
+    ${where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${where}</div></details>` : ""}
+    <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${io}</div></details>
+    <details class="block" open><summary>入参 / 隐式输入详解</summary><div class="body">${params}</div></details>
+    <details class="block" open><summary>变量词典（参数 / 局部 / 闭包 / 全局）</summary><div class="body">${variables}</div></details>
     <details class="block" open><summary>实现步骤</summary><div class="body">${fsteps}</div></details>
     <details class="block"><summary>源码（实际文件 L${f.start}-${f.end}）</summary><div class="body">${codeBlock(f)}</div></details>
     ${pseudo}
-    ${params ? `<details class="block"><summary>关键参数</summary><div class="body">${params}</div></details>` : ""}
-    <details class="block"><summary>设计取舍</summary><div class="body">${f.tradeoffs || "—"}</div></details>
+    <details class="block"><summary>设计取舍</summary><div class="body">${tradeoffs}</div></details>
     <details class="block"><summary>注意事项 / 易错点</summary><div class="body">${gotchas || "—"}</div></details>
     <details class="block" open><summary>上游 / 下游</summary><div class="body">
       <div style="margin-bottom:6px"><b>上游（谁调用它）</b><div class="links">${chipList(f.up)}</div></div>
       <div><b>下游（它调用谁）</b><div class="links">${chipList(f.down)}</div></div>
     </div></details>
-    <details class="block"><summary>外部依赖</summary><div class="body">${esc(f.external || "—")}</div></details>
-    <details class="block"><summary>异常与边界</summary><div class="body">${esc(f.exc || "—")}</div></details>
+    ${fnNotes}
+    <details class="block"><summary>外部依赖</summary><div class="body">${external}</div></details>
+    <details class="block"><summary>异常与边界</summary><div class="body">${exc}</div></details>
     <div class="chips" style="margin-top:14px">
       <span class="chip">${esc(f.kind)}</span><span class="chip">${esc(f.short)}</span>
     </div>`;
+  const panel = document.getElementById("panel");
+  const backBar = document.getElementById("varReturnBar");
+  const backBtn = document.getElementById("varBackBtn");
+  const backLabel = document.getElementById("varReturnLabel");
+  backBar.hidden = true;
+  backLabel.textContent = "";
+  let activeVarCard = null, activeOrigin = null;
+  const focusWithoutScroll = el => {
+    if (!el || typeof el.focus !== "function") return;
+    try { el.focus({preventScroll:true}); } catch (_) { el.focus(); }
+  };
+  const clearVarHighlight = () => {
+    if (activeVarCard) activeVarCard.classList.remove("var-target");
+    if (activeOrigin) activeOrigin.classList.remove("var-origin");
+    activeVarCard = null;
+    activeOrigin = null;
+  };
+  const jumpToVariable = (name, trigger) => {
+    let target = null;
+    const cards = inner.querySelectorAll ? inner.querySelectorAll("[data-var-card]") : [];
+    for (const card of cards) {
+      if (card.dataset.varCard === name) { target = card; break; }
+    }
+    if (!target) return false;
+    varJumpStack.push({scrollTop: panel.scrollTop || 0, ref: trigger || null});
+    clearVarHighlight();
+    activeVarCard = target;
+    activeOrigin = trigger || null;
+    const parentDetails = target.closest ? target.closest("details") : null;
+    if (parentDetails) parentDetails.open = true;
+    target.classList.remove("var-target");
+    void target.offsetWidth;
+    target.classList.add("var-target");
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({block:"center", behavior:"smooth"});
+    }
+    focusWithoutScroll(target);
+    backBar.hidden = false;
+    backLabel.textContent = `已定位变量：${name}（可继续点击其他变量）`;
+    return true;
+  };
+  const returnToVariableOrigin = () => {
+    const snapshot = varJumpStack.pop();
+    if (!snapshot) return false;
+    clearVarHighlight();
+    const returningTo = snapshot.ref || null;
+    if (returningTo) returningTo.classList.add("var-origin");
+    activeOrigin = returningTo;
+    backBar.hidden = varJumpStack.length === 0;
+    backLabel.textContent = varJumpStack.length
+      ? `已返回一步，还可继续返回 ${varJumpStack.length} 步` : "";
+    panel.scrollTop = snapshot.scrollTop;
+    focusWithoutScroll(returningTo);
+    return true;
+  };
+  inner.onclick = ev => {
+    const ref = ev.target && ev.target.closest ? ev.target.closest(".var-ref") : null;
+    if (!ref) return;
+    ev.preventDefault?.();
+    jumpToVariable(ref.dataset.var, ref);
+  };
+  inner.onkeydown = ev => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    const ref = ev.target && ev.target.closest ? ev.target.closest(".var-ref") : null;
+    if (!ref) return;
+    ev.preventDefault?.();
+    jumpToVariable(ref.dataset.var, ref);
+  };
+  backBtn.onclick = returnToVariableOrigin;
   inner.querySelector("#closeBtn").onclick = () => select(null);
   inner.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", () => select(a.dataset.goto)));
   renderMini(f);
@@ -974,6 +1180,40 @@ def main():
                 return 1
             sources[key] = p.read_text(encoding="utf-8")
 
+    notes = spec.get("non_node_functions", [])
+    if not isinstance(notes, list):
+        print("non_node_functions must be an array")
+        return 1
+    note_keys = set()
+    for i, note in enumerate(notes):
+        if not isinstance(note, dict) or not all(
+                isinstance(note.get(k), str) and note.get(k).strip()
+                for k in ("key", "label", "role")):
+            print(f"non_node_functions[{i}] needs non-empty key, label and role")
+            return 1
+        if note["key"] in note_keys:
+            print(f"duplicate non_node_functions key: {note['key']}")
+            return 1
+        if "match" in note and (not isinstance(note["match"], list) or
+                                not all(isinstance(x, str) and x for x in note["match"])):
+            print(f"non_node_functions[{i}].match must be an array of non-empty strings")
+            return 1
+        note_keys.add(note["key"])
+    authored = json.dumps(spec.get("functions", []), ensure_ascii=False)
+    referenced = {m.strip() for m in re.findall(r"\[\[fn:([^\]]+)\]\]", authored)}
+    unknown = sorted(referenced - note_keys)
+    if unknown:
+        print(f"unknown [[fn:...]] keys: {unknown}")
+        return 1
+    for f in spec["functions"]:
+        names = {v.get("name") for v in f.get("variables", []) if isinstance(v, dict)}
+        refs = {m.strip() for m in re.findall(
+            r"\[\[var:([^\]]+)\]\]", json.dumps(f, ensure_ascii=False))}
+        unknown_vars = sorted(refs - names)
+        if unknown_vars:
+            print(f"unknown [[var:...]] names in {f['id']}: {unknown_vars}")
+            return 1
+
     ids = {f["id"] for f in spec["functions"]}
     if not ids or len(ids) != len(spec["functions"]):
         print("functions must be non-empty and have unique IDs")
@@ -1052,6 +1292,7 @@ def main():
         "stats": spec.get("stats", {}),
         "scope": spec.get("scope", ""),
         "functions": spec["functions"],
+        "function_notes": notes,
         "edges": spec["edges"],
         "pos": pos,
         "dir": direction,

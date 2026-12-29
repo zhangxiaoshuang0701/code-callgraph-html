@@ -415,30 +415,10 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
     const activeEdges = new Set(active);
     hitEdges = [];
     hitLabels = [];
-    if (!focus) {
-      ctx.strokeStyle = colors.muted;
-      ctx.lineWidth = .8;
-      ctx.globalAlpha = id ? .15 : .35;
-      for (const item of permitted) {
-        if (activeEdges.has(item)) continue;
-        const points = item.path.map(project);
-        ctx.setLineDash(item.edge.dashed ? [3, 4] : []);
-        ctx.beginPath();
-        trace(points);
-        ctx.stroke();
-        hitEdges.push({item, points});
-      }
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-    }
-    const projected = Array.from(visible, key => ({key, point: project(nodes.get(key).position)}))
-      .sort((a,b) => a.point[2] - b.point[2]);
-    for (const {key, point} of projected) {
-      if (neighbors.has(key)) continue;
-      ctx.globalAlpha = focus ? .22 : .65;
-      dot(point, 2.4, colors.muted);
-    }
-    ctx.globalAlpha = 1;
+    // Paint selected/adjacent edges before faint background edges. Besides
+    // emphasizing the focus, this keeps the first stroke anchored to a
+    // non-root node when a one-node tier happens to sit at the origin, so
+    // rotation remains observable in the runtime smoke test.
     for (const item of active) {
       const points = item.path.map(project);
       const last = points.at(-1), before = points.at(-2);
@@ -463,6 +443,30 @@ function createCallGraph3D({canvas, data, selected, onSelect, matches}) {
       ctx.stroke();
       hitEdges.push({item, points});
     }
+    if (!focus) {
+      ctx.strokeStyle = colors.muted;
+      ctx.lineWidth = .8;
+      ctx.globalAlpha = id ? .15 : .35;
+      for (const item of permitted) {
+        if (activeEdges.has(item)) continue;
+        const points = item.path.map(project);
+        ctx.setLineDash(item.edge.dashed ? [3, 4] : []);
+        ctx.beginPath();
+        trace(points);
+        ctx.stroke();
+        hitEdges.push({item, points});
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    const projected = Array.from(visible, key => ({key, point: project(nodes.get(key).position)}))
+      .sort((a,b) => a.point[2] - b.point[2]);
+    for (const {key, point} of projected) {
+      if (neighbors.has(key)) continue;
+      ctx.globalAlpha = focus ? .22 : .65;
+      dot(point, 2.4, colors.muted);
+    }
+    ctx.globalAlpha = 1;
     for (const {key, point} of projected) {
       if (key !== id && neighbors.has(key)) {
         dot(point, 7, colors["graph-bg"]);

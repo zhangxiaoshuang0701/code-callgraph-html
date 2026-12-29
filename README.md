@@ -13,13 +13,17 @@
 给一份代码，生成一个**零依赖的单文件 HTML**：
 
 - **调用图**展示入口、调用者和被调用者。二维图在边上标调用行号，三维图可点边查看行号。
-- **函数抽屉**展示职责、流程位置、输入输出、实现步骤、源码、伪代码、参数、设计取舍、易错点、上下游、外部依赖和异常边界。
+- **函数抽屉**展示职责、流程位置、输入输出、**完整入参、变量词典、非节点函数括号释义**、实现步骤、源码、伪代码、设计取舍、易错点、上下游、外部依赖和异常边界。
 
 适合：接手陌生代码、做 Code Review、写技术方案、给新人做代码导览。
 
 ## 特性
 
-- **点击即看实现**：节点 → 抽屉，13 类字段，字段块可折叠
+- **点击即看实现**：节点 → 抽屉，字段块可折叠；入参、变量、非节点函数释义默认展开
+- **入参说清楚**：每个函数逐项列出 `name/type/default/meaning/notes`；CLI 选项、`args.xxx` 字段、环境变量和闭包输入也写出来源、默认值、单位与约束
+- **变量不猜名**：每个函数附带 `variables` 词典，解释形参、局部/循环/推导式变量、闭包自由变量、模块全局导入和全局函数别名；Python 源由 AST 对账名称覆盖
+- **变量可点、可回退**：正文、入参和释义中的变量引用用虚线下划线标出；点击后自动展开变量词典并滚动到对应卡片、高亮定位，顶部出现粘性「← 返回刚才位置」按钮。连续点击可逐级返回，恢复跳转前的滚动位置与焦点，键盘 Enter/Space 也可用
+- **函数名后紧跟括号**：说明中提到的 helper、标准库、第三方 API 等非节点函数必须在首次出现处显示 `函数名（详细作用）`，并在当前抽屉集中列出；不再只看到 `dist.all_reduce` 或 `single.batch` 这种裸名字
 - **步骤直接带代码**：每个实现步骤下方自动贴出对应源码片段（≤18 行默认展开，更长折叠）
 - **步骤说明可对照源码**：按照关键行为和分支拆解步骤。`check_steps.py` 标记值得复核的短项，准确性和覆盖范围按源码检查
 - **源码直出**：抽屉里显示该函数的真实源码片段（带行号、注释灰化），不用另开文件
@@ -62,18 +66,23 @@ python scripts/render_html.py examples/minimal/spec.json examples/minimal/demo_c
 {
   "title": "demo.py — 函数调用关系与实现说明",
   "source_file": "demo.py",
+  "schema_version": 2,
   "stats": {"functions": 4, "edges": 3, "call_sites": 3, "unreachable": 0},
   "functions": [
     {
       "id": "main", "name": "main", "sig": "main()",
       "start": 1, "end": 4, "kind": "entry",
       "short": "入口，串起三个步骤",
-      "role": "程序入口：依次调用 load / clean / save。",
+      "role": "程序入口：依次调用 load / clean / save 三个本图节点，由 save 通过 [[fn:print]] 输出结果。",
       "io": "输入：无<br>输出：无",
       "where": "位于调用链最顶层。",
-      "steps": [{"t": "读取数据", "l": "L2", "d": "data = load()"}],
+      "steps": [{"t": "读取数据", "l": "L2", "d": "调用 load 得到 [[var:data]]，供后续清洗使用。"}],
       "pseudocode": "data = load()",
       "params": [],
+      "variables": [
+        {"name": "data", "scope": "局部变量", "type": "list", "meaning": "load 返回的原始数据，传给 clean 前的输入"},
+        {"name": "cleaned", "scope": "局部变量", "type": "list", "meaning": "clean 过滤后的新列表，传给 save 输出"}
+      ],
       "tradeoffs": "入口只做编排。",
       "gotchas": ["任一子步骤抛错都会中断后续步骤。"],
       "up": [], "down": ["load", "clean", "save"],
@@ -82,8 +91,17 @@ python scripts/render_html.py examples/minimal/spec.json examples/minimal/demo_c
   ],
   "edges": [
     {"s": "main", "t": "load", "l": "L2"}
+  ],
+  "non_node_functions": [
+    {"key": "print", "label": "print(items)", "role": "Python 内置输出函数：把 items 转成字符串写到 stdout 并追加换行，返回 None；本示例只有这一处 I/O 副作用。", "match": ["print("]}
   ]
 }
+```
+
+这只是 `main` 的节选，完整且通过 `audit_spec.py` 的 v2 示例见 [`examples/minimal/spec.json`](examples/minimal/spec.json)。入参的每个对象要给出五个非空字段，例如：
+
+```json
+{"name": "items", "type": "可迭代对象", "default": "必填，由 main 传入 data", "meaning": "待过滤的数据序列", "notes": "元素必须能与整数 1 比较；函数不修改 items，返回新列表"}
 ```
 
 ### 顶层字段
@@ -91,11 +109,13 @@ python scripts/render_html.py examples/minimal/spec.json examples/minimal/demo_c
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `title` | ✅ | 页面标题 |
+| `schema_version` | v2必填 | 填写 `2` 启用完整入参、变量词典和非节点函数释义契约；旧文件省略时按 v1 兼容渲染 |
 | `source_file` | ✅ | 源码路径；相对路径按 **spec 所在目录** 解析 |
 | `view` | ❌ | 起始视图，`"2d"` 或 `"3d"`。省略时，函数数大于 40 或调用深度大于 4 自动打开三维 |
 | `stats` | ❌ | 顶部统计：`functions` / `edges` / `call_sites` / `unreachable` |
 | `scope` | ❌ | 覆盖范围声明（如「仅 main 第一层调用链，15 / 约 800 函数」），显示在统计后；只分析部分代码时必须填 |
 | `functions` | ✅ | 函数列表，见下 |
+| `non_node_functions` | v2必填 | 说明文字引用的非节点函数字典：`{key,label,role,match?}`，见下 |
 | `edges` | ✅ | 调用边 `{s, t, l, dashed}` |
 | `layout` | ❌ | 二维图的手写坐标 `{id: [x, y, w, h]}`；省略则自动分层 |
 | `dir` | ❌ | 仅配合手写 `layout`：`h`（横向）/ `v`（纵向） |
@@ -112,15 +132,35 @@ python scripts/render_html.py examples/minimal/spec.json examples/minimal/demo_c
 | `start` / `end` | 源码起止行（含），用于截取源码 |
 | `kind` | 配色分类：`entry` / `train` / `eval` / `util` / `cb`（未知值回退为 `util`） |
 | `short` | 图上一句话作用 |
-| `role` / `io` / `where` | 职责、输入输出副作用、在流程中的位置 |
+| `role` / `io` / `where` | 职责、输入输出副作用、在流程中的位置。正文可用 `[[fn:key]]`，也可以用 `<code>func(...)</code>` 让渲染器按 `match` 自动识别 |
 | `steps` | `[{t, l, d}]`：步骤标题、**行号**、说明；`l` 支持 `L2` / `L10-18` / `L10,18`，渲染器会自动贴出对应代码 |
 | `pseudocode` | 核心流程伪代码（可空） |
-| `params` | `[[参数, 取值, 说明]]` |
+| `params` | v2：`{name,type,default,meaning,notes}` 对象数组；旧版三列数组仅兼容，审计不通过 |
+| `variables` | v2：`{name,scope,type,meaning}` 数组，完整变量词典；Python 源会按 AST 对账缺失名称。名称是 `[[var:name]]` 的目标 |
 | `tradeoffs` / `gotchas` | 设计取舍、易错点 |
 | `up` / `down` | 上下游函数 id 列表，抽屉里可点击 |
 | `external` / `exc` | 外部依赖、异常与边界 |
 
 > `kind` 只决定节点配色，不代表语义限制。
+
+### v2 详细度示例：变量引用与返回
+
+在说明文字里写 `[[var:data]]`，渲染为可点击的 `data`；点击后滚动到当前函数 `data` 的变量卡片并高亮，不改变图区缩放。抽屉顶部会出现「← 返回刚才位置」，返回时恢复点击前的抽屉滚动位置和焦点。连续点多个变量会按栈记录，返回按钮逐级恢复；切换函数时清空。`[[var:...]]` 必须对应当前函数 `variables[].name`，未知名称会使渲染失败；裸的 `<code>data</code>` 在整段内容恰好是变量名时也会自动成为变量引用。
+
+### v2 详细度示例：非节点函数
+
+`non_node_functions` 放“说明里提到、但没有作为节点出现在 `functions[]`”的函数/方法/构造器。`role` 要说清行为、输入返回、副作用和失败边界；`match` 是正文 `<code>` 片段里用来识别它的子串。
+
+```json
+{
+  "key": "single.batch",
+  "label": "single.batch(examples, pad_id)",
+  "role": "同目录单卡模块的组批函数：把样本补到最长序列并按 8 的倍数对齐，生成 NPU 上的 input_ids、labels、attention_mask 三个二维张量；填充位置不计损失。",
+  "match": ["single.batch"]
+}
+```
+
+正文写 `[[fn:single.batch]]` 后渲染为 `single.batch（上述作用）`；同一抽屉后续再提只显示函数名。`gotchas`、`params`、`variables[].meaning` 等会转义的文本必须用令牌，不能依赖 `<code>` 自动识别。渲染器会拒绝未知令牌，并在抽屉底部汇总当前用到的完整释义。
 
 ## 自动布局
 
@@ -150,23 +190,27 @@ Copy-Item -Recurse . "$env:USERPROFILE\.dsh\skills\code-callgraph-html"
 三个层次，建议全跑：
 
 ```bash
-# 1) 渲染（会校验边端点、行号范围）
+# 1) 审计 v2 详细度（入参五字段、变量词典、AST 名称覆盖、非节点函数字典）
+python scripts/audit_spec.py spec.json
+
+# 2) 渲染（会校验边端点、行号范围、正文函数令牌）
 python scripts/render_html.py spec.json out.html
 
-# 2) 标记需要复核的短步骤（低于 60 字符时返回非零）
+# 3) 标记需要复核的短步骤（低于 60 字符时返回非零）
 python scripts/check_steps.py spec.json
 #   steps=78 below_min(60)=0 below_rec(80)=18
 
-# 3) 运行时冒烟（用最小 DOM 桩真执行内联脚本）
+# 4) 运行时冒烟（用最小 DOM 桩真执行内联脚本）
 node scripts/smoke_test.js out.html
 #   SMOKE OK  functions=15
 ```
 
-冒烟测试执行生成页的内联脚本，检查视图和主题切换、旋转缩放、点击标签及源码抽屉。
+冒烟测试执行生成页的内联脚本，检查视图和主题切换、旋转缩放、点击标签、源码抽屉，以及 v2 的入参卡片、变量词典、非节点函数释义和令牌替换；还会模拟点击变量/键盘点击，验证目标卡片高亮、滚动定位，以及「返回刚才位置」恢复滚动位置和返回栈。
 
 渲染器会直接拒绝：
 
 - 边的 `s` / `t` 指向不存在的函数；
+- `non_node_functions` 的 key 重复、正文 `[[fn:...]]` 指向未注册 key、`[[var:...]]` 指向本函数不存在的变量，或字典条目从未被引用；
 - `start` / `end` 超出源码行数或顺序颠倒；
 - 函数列表为空、函数 ID 重复，或 `view` 取值无效。
 
@@ -180,14 +224,15 @@ node scripts/smoke_test.js out.html
 ├── scripts/
 │   ├── render_html.py        # 渲染器
 │   ├── graph_3d.js           # 渲染时嵌入的三维视图
+│   ├── audit_spec.py         # v2 详细度与 Python 变量名称覆盖审计
 │   ├── check_steps.py        # 步骤详细度检查
 │   └── smoke_test.js         # 生成物运行时冒烟测试
 ├── examples/
-│   ├── minimal/              # 最小可运行示例（4 函数）
+│   ├── minimal/              # 带 v2 入参、变量与非节点函数示例（4 函数）
 │   │   ├── demo.py
 │   │   ├── spec.json
 │   │   └── demo_callgraph.html
-│   └── full/                 # 完整示例（11 函数，跨分支/循环/回调）
+│   └── full/                 # 旧版完整示例（11 函数，跨分支/循环/回调，兼容 v1）
 │       ├── experiment.py
 │       ├── spec.json
 │       └── experiment_callgraph.html
