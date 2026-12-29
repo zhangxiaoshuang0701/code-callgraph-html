@@ -236,9 +236,15 @@ try {
         assert(get('panelInner').innerHTML.includes('变量词典'));
         assert(get('panelInner').innerHTML.includes('class="arg-card"'));
         assert(get('panelInner').innerHTML.includes('class="var-card"'));
+        assert(get('panelInner').innerHTML.includes('id="tabFlowBtn"'));
+        assert(get('panelInner').innerHTML.includes('id="tabPageVariables"'));
         assert(!get('panelInner').innerHTML.includes('[[fn:'));
         assert(!get('panelInner').innerHTML.includes('[[var:'));
         if ((fn.variables || []).length) assert(get('panelInner').innerHTML.includes('class="var-ref"'));
+        assert.equal(get('tabPageFlow').hidden, false);
+        assert.equal(get('tabPageVariables').hidden, true);
+        assert(get('tabFlowBtn').classList.contains('active'));
+        assert(!get('tabVarsBtn').classList.contains('active'));
       }
     }
     if (DATA.function_notes && DATA.function_notes.length) {
@@ -259,25 +265,47 @@ try {
       trigger.closest = selector => selector === '.var-ref' ? trigger : null;
       trigger.focus = () => {};
       const backBar = get('varReturnBar'), backBtn = get('varBackBtn'), backLabel = get('varReturnLabel');
+      const flowPage = get('tabPageFlow'), varsPage = get('tabPageVariables');
+      const flowBtn = get('tabFlowBtn'), varsBtn = get('tabVarsBtn');
       assert.equal(backBar.hidden, true);
       panel.scrollTop = 137;
       holder.onclick({target:trigger, preventDefault(){}});
       assert.equal(jumpedTo.block, 'center');
       assert(card.classList.contains('var-target'));
+      assert.equal(card.getAttribute('aria-current'), 'true');
+      assert(trigger.classList.contains('var-origin'));
+      assert.equal(varsPage.hidden, false);
+      assert.equal(flowPage.hidden, true);
+      assert(varsBtn.classList.contains('active'));
+      assert(!flowBtn.classList.contains('active'));
       assert.equal(backBar.hidden, false);
       assert(backLabel.textContent.includes(varName));
       panel.scrollTop = 900;
       backBtn.onclick();
       assert.equal(panel.scrollTop, 137);
       assert(!card.classList.contains('var-target'));
+      assert.equal(card.getAttribute('aria-current'), null);
       assert(trigger.classList.contains('var-origin'));
+      assert.equal(varsPage.hidden, true);
+      assert.equal(flowPage.hidden, false);
+      assert(flowBtn.classList.contains('active'));
+      assert(!varsBtn.classList.contains('active'));
       assert.equal(backBar.hidden, true);
       panel.scrollTop = 210;
       holder.onkeydown({target:trigger, key:'Enter', preventDefault(){}});
+      assert.equal(varsPage.hidden, false);
       panel.scrollTop = 777;
       backBtn.onclick();
       assert.equal(panel.scrollTop, 210);
+      assert.equal(flowPage.hidden, false);
       assert.equal(backBar.hidden, true);
+      varsBtn.onclick();
+      assert.equal(varsPage.hidden, false);
+      assert(varsBtn.classList.contains('active'));
+      assert.equal(panel.scrollTop, 0);
+      flowBtn.onclick();
+      assert.equal(flowPage.hidden, false);
+      assert(flowBtn.classList.contains('active'));
     }
     const changedFrame = drawFrame();
     const changedLabel = changedFrame.paintedLabels.at(-1);

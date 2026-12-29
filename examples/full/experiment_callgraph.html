@@ -16,6 +16,8 @@
   --entry-fill:#dceeff; --entry-stroke:#689ccd; --train-fill:#e0f2ee; --train-stroke:#4f9289;
   --eval-fill:#fff0df; --eval-stroke:#be804f; --util-fill:#f1f5fb; --util-stroke:#91a5bf;
   --cb-fill:#f2eafd; --cb-stroke:#9679bc;
+  --var-hit-bg:#fff1b8; --var-hit-border:#d97706; --var-hit-ink:#4a2b00;
+  --var-picked-bg:#b45309; --var-picked-ink:#fff; --var-picked-ring:#fbbf24;
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
@@ -27,6 +29,8 @@
   --entry-fill:#253c59; --entry-stroke:#6b9bd0; --train-fill:#203f3d; --train-stroke:#63aa9d;
   --eval-fill:#483628; --eval-stroke:#bd8a60; --util-fill:#26292e; --util-stroke:#85909f;
   --cb-fill:#3a2d4d; --cb-stroke:#9a80c0;
+  --var-hit-bg:#4a3513; --var-hit-border:#fbbf24; --var-hit-ink:#fff1cc;
+  --var-picked-bg:#fbbf24; --var-picked-ink:#241700; --var-picked-ring:#fde68a;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -129,21 +133,42 @@ th{background:var(--tint);color:var(--brand);font-weight:600}
 .entity-line{margin:3px 0;overflow-wrap:anywhere}
 .entity-line b{color:var(--brand)}
 .fn-note .fn-role{margin-top:3px;color:var(--ink)}
+.panel-sticky{position:sticky;top:-1px;z-index:15;background:var(--card);margin:0 0 8px;
+  padding:3px 0 5px;border-bottom:1px solid var(--border)}
+.panel-tabs{display:flex;align-items:center;gap:5px;padding:3px;border-radius:8px;background:var(--tint)}
+.panel-tab{flex:1 1 auto;border:1px solid transparent;border-radius:6px;background:transparent;
+  color:var(--muted);padding:5px 9px;font:600 12.5px/1.45 inherit;cursor:pointer;text-align:center}
+.panel-tab:hover{color:var(--brand);border-color:var(--border)}
+.panel-tab.active{color:var(--selection-text);background:var(--selection);border-color:var(--selection);
+  box-shadow:0 1px 3px var(--border)}
+.panel-tab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tab-count{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;
+  background:var(--card);color:var(--brand);font-size:11px;line-height:1.7}
+.panel-tab.active .tab-count{background:var(--selection-text);color:var(--selection)}
+.tab-page[hidden]{display:none!important}
+.tab-page-intro{font-size:12px;color:var(--muted);margin:1px 0 9px}
 .var-ref{cursor:pointer;color:var(--link);font-weight:600;text-decoration:underline dotted var(--accent);
   text-underline-offset:2px;border-radius:3px}
 .var-ref:hover,.var-ref:focus-visible{background:var(--tint);outline:1px solid var(--accent);outline-offset:1px}
-.var-origin{background:var(--tint);box-shadow:0 0 0 2px var(--accent)}
-.var-card{scroll-margin-top:56px}
-.var-card.var-target{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint);
-  animation:varTargetPulse 1.1s ease-out}
-@keyframes varTargetPulse{from{background:var(--tint)}to{background:var(--graph-bg)}}
-.var-return-bar{position:sticky;top:-1px;z-index:12;display:flex;align-items:center;flex-wrap:wrap;gap:8px;
-  margin:0 0 8px;padding:6px 8px;border:1px solid var(--accent);border-radius:7px;
-  background:var(--card);box-shadow:0 2px 8px var(--tint);font-size:12px;color:var(--brand)}
-.var-return-bar button{border:1px solid var(--accent);border-radius:5px;background:var(--tint);
-  color:var(--brand);padding:3px 9px;cursor:pointer;font-weight:600}
+.var-ref.var-origin{color:var(--var-picked-ink);background:var(--var-picked-bg);
+  border:1px solid var(--var-picked-bg);padding:0 3px;font-weight:700;text-decoration:none;
+  box-shadow:0 0 0 2px var(--var-picked-ring)}
+.var-card{scroll-margin-top:110px}
+.var-card.var-target{background:var(--var-hit-bg);color:var(--var-hit-ink);
+  border:2px solid var(--var-hit-border);box-shadow:0 0 0 3px var(--var-picked-ring);
+  animation:varTargetPulse .8s ease-out}
+.var-card.var-target .entity-head code,.var-card.var-target .entity-line b{color:var(--var-hit-ink)}
+.var-card.var-target .entity-head::after{content:"当前选中";margin-left:auto;padding:1px 8px;
+  border-radius:999px;background:var(--var-picked-bg);color:var(--var-picked-ink);
+  font-size:11px;font-weight:700;letter-spacing:.04em}
+@keyframes varTargetPulse{from{box-shadow:0 0 0 10px var(--var-picked-ring)}to{box-shadow:0 0 0 3px var(--var-picked-ring)}}
+.var-return-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  margin:6px 0 0;padding:6px 8px;border:1px solid var(--var-hit-border);border-radius:7px;
+  background:var(--var-hit-bg);box-shadow:0 2px 8px var(--border);font-size:12px;color:var(--var-hit-ink)}
+.var-return-bar button{border:1px solid var(--var-hit-border);border-radius:5px;background:var(--var-picked-bg);
+  color:var(--var-picked-ink);padding:3px 9px;cursor:pointer;font-weight:700}
 .var-return-bar button:hover,.var-return-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-#varReturnLabel{overflow-wrap:anywhere;color:var(--muted)}
+#varReturnLabel{overflow-wrap:anywhere;color:var(--var-hit-ink)}
 .links a{color:var(--link);text-decoration:none;border-bottom:1px dashed var(--neighbor-border);
   cursor:pointer;margin-right:8px}
 .links a:hover{color:var(--brand)}
@@ -1248,50 +1273,91 @@ function renderPanel(f){
   const fnNotes = fnNoteCards
     ? `<details class="block" open><summary>非节点函数释义（当前抽屉引用）</summary><div class="body">${fnNoteCards}</div></details>` : "";
 
+  const varCount = (f.variables || []).length;
   inner.innerHTML = `
     <div class="panel-head"><h2>${esc(f.sig)}</h2><button class="close" id="closeBtn">关闭 ✕</button></div>
     <div class="loc">${esc(f.loc || "")}</div>
-    <div class="var-return-bar" id="varReturnBar" hidden>
-      <button id="varBackBtn" type="button">← 返回刚才位置</button>
-      <span id="varReturnLabel" aria-live="polite"></span>
+    <div class="panel-sticky">
+      <div class="panel-tabs" role="tablist" aria-label="函数说明页面">
+        <button class="panel-tab active" id="tabFlowBtn" type="button" role="tab" aria-selected="true" aria-controls="tabPageFlow">阅读流程</button>
+        <button class="panel-tab" id="tabVarsBtn" type="button" role="tab" aria-selected="false" aria-controls="tabPageVariables">变量词典 <span class="tab-count">${varCount}</span></button>
+      </div>
+      <div class="var-return-bar" id="varReturnBar" hidden>
+        <button id="varBackBtn" type="button">← 返回刚才位置</button>
+        <span id="varReturnLabel" aria-live="polite"></span>
+      </div>
     </div>
     <div class="mini"><svg id="miniSvg"></svg></div>
-    <details class="block" open><summary>职责与定位</summary><div class="body role">${role}</div></details>
-    ${where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${where}</div></details>` : ""}
-    <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${io}</div></details>
-    <details class="block" open><summary>入参 / 隐式输入详解</summary><div class="body">${params}</div></details>
-    <details class="block" open><summary>变量词典（参数 / 局部 / 闭包 / 全局）</summary><div class="body">${variables}</div></details>
-    <details class="block" open><summary>实现步骤</summary><div class="body">${fsteps}</div></details>
-    <details class="block"><summary>源码（实际文件 L${f.start}-${f.end}）</summary><div class="body">${codeBlock(f)}</div></details>
-    ${pseudo}
-    <details class="block"><summary>设计取舍</summary><div class="body">${tradeoffs}</div></details>
-    <details class="block"><summary>注意事项 / 易错点</summary><div class="body">${gotchas || "—"}</div></details>
-    <details class="block" open><summary>上游 / 下游</summary><div class="body">
-      <div style="margin-bottom:6px"><b>上游（谁调用它）</b><div class="links">${chipList(f.up)}</div></div>
-      <div><b>下游（它调用谁）</b><div class="links">${chipList(f.down)}</div></div>
-    </div></details>
-    ${fnNotes}
-    <details class="block"><summary>外部依赖</summary><div class="body">${external}</div></details>
-    <details class="block"><summary>异常与边界</summary><div class="body">${exc}</div></details>
-    <div class="chips" style="margin-top:14px">
-      <span class="chip">${esc(f.kind)}</span><span class="chip">${esc(f.short)}</span>
-    </div>`;
+    <section class="tab-page" id="tabPageFlow" role="tabpanel" aria-labelledby="tabFlowBtn">
+      <details class="block" open><summary>职责与定位</summary><div class="body role">${role}</div></details>
+      ${where ? `<details class="block" open><summary>在流程中的位置</summary><div class="body">${where}</div></details>` : ""}
+      <details class="block" open><summary>输入 / 输出 / 副作用</summary><div class="body">${io}</div></details>
+      <details class="block" open><summary>入参 / 隐式输入详解</summary><div class="body">${params}</div></details>
+      <details class="block" open><summary>实现步骤</summary><div class="body">${fsteps}</div></details>
+      <details class="block"><summary>源码（实际文件 L${f.start}-${f.end}）</summary><div class="body">${codeBlock(f)}</div></details>
+      ${pseudo}
+      <details class="block"><summary>设计取舍</summary><div class="body">${tradeoffs}</div></details>
+      <details class="block"><summary>注意事项 / 易错点</summary><div class="body">${gotchas || "—"}</div></details>
+      <details class="block" open><summary>上游 / 下游</summary><div class="body">
+        <div style="margin-bottom:6px"><b>上游（谁调用它）</b><div class="links">${chipList(f.up)}</div></div>
+        <div><b>下游（它调用谁）</b><div class="links">${chipList(f.down)}</div></div>
+      </div></details>
+      ${fnNotes}
+      <details class="block"><summary>外部依赖</summary><div class="body">${external}</div></details>
+      <details class="block"><summary>异常与边界</summary><div class="body">${exc}</div></details>
+      <div class="chips" style="margin-top:14px">
+        <span class="chip">${esc(f.kind)}</span><span class="chip">${esc(f.short)}</span>
+      </div>
+    </section>
+    <section class="tab-page" id="tabPageVariables" role="tabpanel" aria-labelledby="tabVarsBtn" hidden>
+      <div class="tab-page-intro"><b>变量词典 · ${varCount} 条</b><br>这里只放变量参考，不打断阅读流程。点击正文里的变量名会自动切到本页并定位；「返回刚才位置」会回到原页面和原滚动位置。</div>
+      ${variables}
+    </section>`;
   const panel = document.getElementById("panel");
   const backBar = document.getElementById("varReturnBar");
   const backBtn = document.getElementById("varBackBtn");
   const backLabel = document.getElementById("varReturnLabel");
+  const tabFlowBtn = document.getElementById("tabFlowBtn");
+  const tabVarsBtn = document.getElementById("tabVarsBtn");
+  const flowPage = document.getElementById("tabPageFlow");
+  const varsPage = document.getElementById("tabPageVariables");
   backBar.hidden = true;
   backLabel.textContent = "";
-  let activeVarCard = null, activeOrigin = null;
+  let activeVarCard = null, activeOrigin = null, activeTab = "flow";
   const focusWithoutScroll = el => {
     if (!el || typeof el.focus !== "function") return;
     try { el.focus({preventScroll:true}); } catch (_) { el.focus(); }
   };
+  const setTab = (name, keepScroll) => {
+    const showVars = name === "variables";
+    activeTab = showVars ? "variables" : "flow";
+    flowPage.hidden = showVars;
+    varsPage.hidden = !showVars;
+    tabFlowBtn.classList.toggle("active", !showVars);
+    tabVarsBtn.classList.toggle("active", showVars);
+    tabFlowBtn.setAttribute("aria-selected", String(!showVars));
+    tabVarsBtn.setAttribute("aria-selected", String(showVars));
+    if (!keepScroll) panel.scrollTop = 0;
+  };
   const clearVarHighlight = () => {
-    if (activeVarCard) activeVarCard.classList.remove("var-target");
+    if (activeVarCard) {
+      activeVarCard.classList.remove("var-target");
+      activeVarCard.removeAttribute?.("aria-current");
+    }
     if (activeOrigin) activeOrigin.classList.remove("var-origin");
     activeVarCard = null;
     activeOrigin = null;
+  };
+  const resetVariableNavigation = () => {
+    clearVarHighlight();
+    varJumpStack = [];
+    backBar.hidden = true;
+    backLabel.textContent = "";
+  };
+  const switchTabManually = name => {
+    if (activeTab === name) return;
+    resetVariableNavigation();
+    setTab(name, false);
   };
   const jumpToVariable = (name, trigger) => {
     let target = null;
@@ -1300,21 +1366,24 @@ function renderPanel(f){
       if (card.dataset.varCard === name) { target = card; break; }
     }
     if (!target) return false;
-    varJumpStack.push({scrollTop: panel.scrollTop || 0, ref: trigger || null});
+    varJumpStack.push({tab:activeTab, scrollTop: panel.scrollTop || 0, ref: trigger || null});
     clearVarHighlight();
     activeVarCard = target;
     activeOrigin = trigger || null;
+    if (activeOrigin) activeOrigin.classList.add("var-origin");
+    setTab("variables", true);
     const parentDetails = target.closest ? target.closest("details") : null;
     if (parentDetails) parentDetails.open = true;
     target.classList.remove("var-target");
     void target.offsetWidth;
     target.classList.add("var-target");
+    target.setAttribute("aria-current", "true");
     if (typeof target.scrollIntoView === "function") {
       target.scrollIntoView({block:"center", behavior:"smooth"});
     }
     focusWithoutScroll(target);
     backBar.hidden = false;
-    backLabel.textContent = `已定位变量：${name}（可继续点击其他变量）`;
+    backLabel.textContent = `已选中变量：${name}（可继续点击其他变量）`;
     return true;
   };
   const returnToVariableOrigin = () => {
@@ -1324,6 +1393,7 @@ function renderPanel(f){
     const returningTo = snapshot.ref || null;
     if (returningTo) returningTo.classList.add("var-origin");
     activeOrigin = returningTo;
+    setTab(snapshot.tab || "flow", true);
     backBar.hidden = varJumpStack.length === 0;
     backLabel.textContent = varJumpStack.length
       ? `已返回一步，还可继续返回 ${varJumpStack.length} 步` : "";
@@ -1331,6 +1401,7 @@ function renderPanel(f){
     focusWithoutScroll(returningTo);
     return true;
   };
+  setTab("flow", true);
   inner.onclick = ev => {
     const ref = ev.target && ev.target.closest ? ev.target.closest(".var-ref") : null;
     if (!ref) return;
@@ -1344,6 +1415,8 @@ function renderPanel(f){
     ev.preventDefault?.();
     jumpToVariable(ref.dataset.var, ref);
   };
+  tabFlowBtn.onclick = () => switchTabManually("flow");
+  tabVarsBtn.onclick = () => switchTabManually("variables");
   backBtn.onclick = returnToVariableOrigin;
   inner.querySelector("#closeBtn").onclick = () => select(null);
   inner.querySelectorAll("[data-goto]").forEach(a => a.addEventListener("click", () => select(a.dataset.goto)));
